@@ -1,0 +1,17 @@
+{
+  "name": "review-light",
+  "version": "0.1.0",
+  "description": "Records which lines a coding bot wrote, so reviewers can see which AI-written code nobody has looked at.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "review-light": "src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

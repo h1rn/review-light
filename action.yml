@@ -1,0 +1,37 @@
+name: review-light
+description: Warn when AI-written code in a pull request has not been reviewed by a person.
+
+inputs:
+  strict:
+    description: Set to "true" to fail the check while AI-written lines are unreviewed. The default is a warning only.
+    default: "false"
+  token:
+    description: Token used to set the status on the pull request.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    # The recorder's notes and the reviewers' sign-offs travel in their own
+    # git refs, which a normal checkout does not fetch.
+    - name: Fetch notes and sign-offs
+      shell: bash
+      run: |
+        git fetch --no-tags --quiet origin '+refs/notes/review-light:refs/notes/review-light' || echo "No recorder notes in this repository yet."
+        git fetch --no-tags --quiet origin '+refs/review-light/signoffs:refs/review-light/signoffs' || echo "No sign-offs yet."
+
+    - name: Check for unreviewed AI-written code
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
+          echo "review-light runs on pull_request events."
+          exit 0
+        fi
+        args=(check "$BASE_SHA" "$HEAD_SHA" --github)
+        if [ "$STRICT" = "true" ]; then args+=(--strict); fi
+        node "$GITHUB_ACTION_PATH/src/cli.mjs" "${args[@]}"
