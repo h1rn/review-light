@@ -47,9 +47,17 @@ export class ReviewError extends Error {}
  *   { type: "tick", reviewer, seconds }   "I have read this block"
  *   { type: "untick", reviewer }          take the sign-off back
  *   { type: "comment", reviewer, text }   leave a comment on the block
+ *
+ * `identity` is { login } when the page knows the reviewer's GitHub login
+ * (see identity.mjs). The login then replaces any typed name, and ticks and
+ * comments record `login` and `verified: true`. A typed name is recorded with
+ * `verified: false`. "Verified" means the name came from the GitHub login on
+ * the reviewer's computer, not that GitHub vouches for the sign-off.
  */
-export function applyAction(data, block, action, now = Date.now()) {
-  const reviewer = cleanName(action?.reviewer);
+export function applyAction(data, block, action, now = Date.now(), identity = null) {
+  const login = identity?.login ? cleanName(identity.login) : null;
+  const reviewer = login ?? cleanName(action?.reviewer);
+  const who = login ? { reviewer, login, verified: true } : { reviewer, verified: false };
   const record = (data.blocks[block.id] ??= { ticked: null, comments: [] });
   record.lines = block.lines;
   record.file = block.file;
@@ -58,7 +66,7 @@ export function applyAction(data, block, action, now = Date.now()) {
     case "tick": {
       const seconds = Number.isFinite(action.seconds) ? Math.max(0, Math.min(action.seconds, 86400)) : 0;
       record.ticked = {
-        reviewer,
+        ...who,
         at: now,
         seconds: Math.round(seconds * 10) / 10,
         fast: seconds < expectedSeconds(block.lines),
@@ -73,7 +81,7 @@ export function applyAction(data, block, action, now = Date.now()) {
     case "comment": {
       const text = typeof action.text === "string" ? action.text.trim().slice(0, MAX_COMMENT) : "";
       if (!text) throw new ReviewError("The comment is empty.");
-      record.comments.push({ reviewer, at: now, text });
+      record.comments.push({ ...who, at: now, text });
       break;
     }
     default:

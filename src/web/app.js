@@ -69,6 +69,7 @@ async function load() {
   files.replaceChildren(h("p", { class: "empty", role: "status", text: "Loading the change…" }));
   try {
     state.data = await request("/api/view");
+    showIdentity(state.data.identity);
     render();
   } catch (error) {
     files.replaceChildren(
@@ -403,10 +404,13 @@ function showHint(blockId, message) {
   document.body.style.setProperty("--bar-space", `${document.getElementById("actionbar").offsetHeight}px`);
 }
 
-/** Run an action only once a reviewer name is set, and show any error next to the block. */
+/**
+ * Run an action only once the reviewer is known (a GitHub login, or else a
+ * typed name), and show any error next to the block.
+ */
 async function guarded(block, fn) {
   const input = document.getElementById("reviewer");
-  if (!state.reviewer.trim()) {
+  if (!signedInAs && !state.reviewer.trim()) {
     input.classList.add("needed");
     input.focus();
     showHint(block.id, "Enter your name at the top first, so the sign-off has a name on it.");
@@ -608,6 +612,25 @@ setInterval(() => {
 }, TICK_MS);
 
 // ── reviewer name ──────────────────────────────────────────────────────────
+//
+// When the page's server knows the reviewer's GitHub login, that login is the
+// name on every sign-off and the name box is replaced by it. The typed name is
+// only the fallback for when the GitHub command-line tool is missing.
+
+let signedInAs = null; // the GitHub login, once the server has said it
+
+function showIdentity(identity) {
+  signedInAs = identity?.login ?? null;
+  const who = document.querySelector(".who");
+  if (!signedInAs || !who) return;
+  who.title = "Your GitHub login, from the GitHub command-line tool (gh) on this computer.";
+  who.replaceChildren(h("span", { text: "Signed in as" }), h("strong", { text: `@${signedInAs}` }), " (GitHub)");
+}
+
+/** How a reviewer is shown on a block. Typed names are marked as unverified. */
+function nameOf(entry) {
+  return entry.verified === true && entry.login ? `@${entry.login}` : `${entry.reviewer} (unverified)`;
+}
 
 const reviewerInput = document.getElementById("reviewer");
 reviewerInput.value = state.reviewer;
