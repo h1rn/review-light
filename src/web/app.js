@@ -111,17 +111,18 @@ function renderSummary() {
     h("div", {}, h("h2", { text: s.message }), s.notes.length ? h("ul", {}, s.notes.map((n) => h("li", { text: n }))) : null)
   );
 
-  const stat = (n, label, cls = "") => h("div", { class: `stat ${cls}` }, h("div", { class: "n", text: String(n) }), h("div", { class: "l", text: label }));
+  const stat = (n, label, cls) => h("div", { class: `stat ${cls}` }, h("div", { class: "l", text: label }), h("div", { class: "n", text: String(n) }));
   const stats = h(
     "div",
     { class: "stats" },
-    stat(s.added, "lines added"),
-    stat(s.ai, "AI-written"),
-    stat(s.reviewed, "AI-written and reviewed", s.ai > 0 && s.unreviewed === 0 ? "good" : ""),
-    stat(s.unreviewed, "AI-written, not reviewed", s.unreviewed > 0 ? "bad" : "")
+    stat(s.added, "Lines added", "added"),
+    stat(s.reviewed, "AI-written, reviewed", "reviewed"),
+    stat(s.unreviewed, "AI-written, pending", "pending"),
+    stat(s.ai, "AI-written lines", "generated")
   );
 
-  const parts = [banner, stats];
+  document.getElementById("stats").replaceChildren(stats);
+  const parts = [banner];
   if (s.ai > 0) {
     const fill = h("div", { class: "fill" });
     fill.style.setProperty("--pct", `${Math.round((s.reviewed / s.ai) * 100)}%`);
@@ -140,6 +141,7 @@ function renderSummary() {
     );
   }
   document.getElementById("summary").replaceChildren(...parts);
+  document.getElementById("review-actions").hidden = state.data.view.files.length === 0;
   renderOverview();
   updateNextButton();
 }
@@ -157,13 +159,37 @@ function fileChips(file) {
   const unreviewed = unreviewedLines(file);
   const chips = [h("span", { class: "chip", text: `+${file.counts.added}` })];
   if (ai > 0) chips.push(h("span", { class: "chip", text: `${ai} AI-written` }));
-  if (unreviewed > 0) chips.push(h("span", { class: "chip red", text: `${unreviewed} not reviewed` }));
+  if (unreviewed > 0) chips.push(h("span", { class: "chip pending", text: `${unreviewed} not reviewed` }));
   else if (ai > 0) chips.push(h("span", { class: "chip green", text: "all reviewed" }));
   if (file.counts.unrecorded > 0) chips.push(h("span", { class: "chip", text: `${file.counts.unrecorded} unrecorded` }));
   return chips;
 }
 
-function lineRow(line) {
+// Highlight common single-line tokens for the code languages shown in the diff.
+// The result is presentation only, and unfamiliar extensions stay as plain text.
+const pythonTokens = /(?<comment>#.*)|(?<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(?<number>\b(?:0[xob][a-f\d]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b)|(?<keyword>\b(?:and|as|assert|async|await|break|class|continue|def|del|elif|else|except|False|finally|for|from|global|if|import|in|is|lambda|match|None|not|or|pass|raise|return|True|try|while|with|yield)\b)|(?<call>\b[A-Za-z_]\w*(?=\s*\())/g;
+const javascriptTokens = /(?<comment>\/\/.*|\/\*.*?(?:\*\/|$))|(?<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|(?<number>\b(?:0[xob][a-f\d]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b)|(?<keyword>\b(?:as|async|await|break|case|catch|class|const|continue|default|delete|do|else|export|extends|false|finally|for|from|function|if|import|in|instanceof|interface|let|new|null|of|return|static|super|switch|this|throw|true|try|type|typeof|undefined|var|void|while|yield)\b)|(?<call>\b[A-Za-z_$][\w$]*(?=\s*\())/g;
+
+function syntaxFor(path) {
+  if (/\.pyi?$/i.test(path)) return pythonTokens;
+  if (/\.(?:[cm]?[jt]sx?|json)$/i.test(path)) return javascriptTokens;
+  return null;
+}
+
+function codeText(text, syntax) {
+  if (!text || !syntax) return text || " ";
+  const parts = [];
+  let offset = 0;
+  for (const match of text.matchAll(syntax)) {
+    const token = Object.keys(match.groups).find((name) => match.groups[name] !== undefined);
+    parts.push(text.slice(offset, match.index), h("span", { class: `syntax-${token}`, text: match[0] }));
+    offset = match.index + match[0].length;
+  }
+  parts.push(text.slice(offset));
+  return parts;
+}
+
+function lineRow(line, syntax) {
   const mark = line.type === "add" ? "+" : line.type === "del" ? "−" : "";
   const cls = line.type === "add" ? `add ${line.kind}` : line.type;
   return h(
@@ -172,7 +198,7 @@ function lineRow(line) {
     h("td", { class: "no old", text: line.old ?? "" }),
     h("td", { class: "no new", text: line.n ?? "" }),
     h("td", { class: "mark", text: mark }),
-    h("td", { class: "code", text: line.text === "" ? " " : line.text })
+    h("td", { class: "code" }, codeText(line.text, syntax))
   );
 }
 
@@ -184,7 +210,6 @@ function blockHead(block) {
   const row = h("div", { class: "bh" }, h("span", { class: "label", text: label }), h("span", { class: "meta", text: plural(block.lines, "line") }));
 
   if (record.ticked) {
-    row.append(h("span", { class: "meta", text: `Read by ${nameOf(record.ticked)} after ${seconds(record.ticked.seconds)} on screen` }));
     if (record.ticked.fast) {
       row.append(h("span", { class: "chip amber", text: `Quick: under ${seconds(record.expectedSeconds)} for ${plural(block.lines, "line")}` }));
     }
@@ -200,6 +225,10 @@ function blockHead(block) {
   row.append(h("button", { class: "btn", type: "button", onclick: () => toggleForm(block), text: "Comment" }));
 
   const cell = h("td", { colspan: 4 }, row);
+
+  if (record.ticked) {
+    cell.append(h("p", { class: "reviewer-meta", text: `Read by ${nameOf(record.ticked)} after ${seconds(record.ticked.seconds)} on screen` }));
+  }
 
   if (record.comments.length) {
     cell.append(
@@ -231,6 +260,8 @@ function blockHead(block) {
 }
 
 function renderFile(file) {
+  const name = file.path.split("/").at(-1);
+  const syntax = syntaxFor(file.path);
   const blocks = new Map(file.blocks.map((b) => [b.id, b]));
   const table = h("table", { class: "diff" });
 
@@ -251,14 +282,24 @@ function renderFile(file) {
         }
         table.append(body);
       }
-      body.append(lineRow(line));
+      body.append(lineRow(line, syntax));
     }
   }
 
   return h(
     "article",
     { class: "file", dataset: { file: file.path } },
-    h("header", { class: "file-head" }, h("h2", { text: file.path }), h("div", { class: "chips" }, fileChips(file))),
+    h(
+      "header",
+      { class: "file-head" },
+      h(
+        "div",
+        { class: "file-identity" },
+        h("span", { class: "file-icon", "aria-hidden": "true", text: "</>" }),
+        h("div", {}, h("h3", { text: name }), file.path !== name ? h("p", { class: "file-path", text: file.path }) : null)
+      ),
+      h("div", { class: "chips" }, fileChips(file))
+    ),
     h("div", { class: "scroll" }, table)
   );
 }
@@ -339,7 +380,7 @@ function renderOverview() {
       ai === 0
         ? h("span", { class: "chip", text: "no AI-written lines" })
         : left > 0
-          ? h("span", { class: "chip red", text: `${left} not reviewed` })
+          ? h("span", { class: "chip pending", text: `${left} not reviewed` })
           : h("span", { class: "chip green", text: "all reviewed" });
     return h(
       "tr",
@@ -366,12 +407,10 @@ const SLACK_PX = 4;
 let lastJump = null; // { body, scrollY, at }: where "next" last took the reviewer
 
 const scrollBehaviour = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
-const topBarHeight = () => document.querySelector(".top").offsetHeight;
-
-/** How much sticks to the top of the window above this element: the top bar, and its file's header. */
+/** The file header is the only content that sticks above a code block. */
 function coveredAbove(el) {
   const head = el.closest("article.file")?.querySelector(".file-head");
-  return topBarHeight() + (head?.offsetHeight ?? 0);
+  return head?.offsetHeight ?? 0;
 }
 
 /** Scroll the window so `top` (a position in the page) lands just below what sticks at the top. */
@@ -385,8 +424,8 @@ function scrollPageTo(top) {
 function scrollToFile(path) {
   const article = document.querySelector(`article.file[data-file="${CSS.escape(path)}"]`);
   if (!article) return;
-  scrollPageTo(window.scrollY + article.getBoundingClientRect().top - topBarHeight() - 8);
-  const heading = article.querySelector(".file-head h2");
+  scrollPageTo(window.scrollY + article.getBoundingClientRect().top - 8);
+  const heading = article.querySelector(".file-head h3");
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
 }
@@ -399,7 +438,7 @@ function scrollToBlock(body) {
 
 const onScreen = (el) => {
   const rect = el.getBoundingClientRect();
-  return rect.bottom > topBarHeight() && rect.top < window.innerHeight;
+  return rect.bottom > 0 && rect.top < window.innerHeight;
 };
 
 /**
@@ -443,13 +482,19 @@ function goToUnreviewed(step) {
 
 function updateNextButton() {
   const button = document.getElementById("next");
+  const card = document.getElementById("next-card");
   const left = Object.values(state.data.reviews).filter((r) => r.status === "unreviewed").length;
-  button.hidden = Object.keys(state.data.reviews).length === 0;
-  button.disabled = left === 0;
+  button.hidden = card.hidden = Object.keys(state.data.reviews).length === 0;
+  button.disabled = card.disabled = left === 0;
   button.replaceChildren(...(left > 0 ? ["Next unreviewed", h("kbd", { text: "n" })] : ["All reviewed"]));
+  document.getElementById("next-card-label").textContent = left > 0 ? "Next unreviewed" : "All reviewed";
+  document.getElementById("next-card-detail").textContent = left > 0
+    ? "Jump to a block that needs review"
+    : "Every AI-written block has a review";
 }
 
 document.getElementById("next").addEventListener("click", () => goToUnreviewed(1));
+document.getElementById("next-card").addEventListener("click", () => goToUnreviewed(1));
 
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;

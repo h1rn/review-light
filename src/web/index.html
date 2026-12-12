@@ -7,34 +7,76 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
-<body>
-  <header class="top">
-    <div class="brand">
-      <span class="lamp" id="lamp" aria-hidden="true"></span>
-      <h1>review-light</h1>
-      <span class="range" id="range"></span>
-    </div>
-    <button id="next" class="btn next" type="button" aria-keyshortcuts="n" title="Next unreviewed block (n), previous (p)" hidden></button>
+<body id="review-top">
+  <aside class="sidebar">
+    <a class="brand" href="#review-top" aria-label="Light Review overview">
+      <span class="wordmark" aria-hidden="true"><span>[</span>LR<span>]</span></span>
+      <span>Light Review</span>
+    </a>
+
+    <nav class="sidebar-nav" aria-label="Review navigation">
+      <a href="#review-top">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 9v12h5v-6h4v6h5V9"/></svg>
+        Overview
+      </a>
+      <a href="#overview">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18"/></svg>
+        Changed files
+      </a>
+      <a href="#code-reviews">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        Code reviews
+      </a>
+      <button id="next" class="btn next" type="button" aria-keyshortcuts="n" title="Next unreviewed block (n), previous (p)" hidden></button>
+    </nav>
 
     <label class="who">
       <span>Reviewing as</span>
       <input id="reviewer" type="text" placeholder="Your name" maxlength="80" autocomplete="name">
     </label>
-  </header>
+  </aside>
 
   <main>
-    <section id="summary" aria-live="polite"></section>
-    <nav id="overview" class="overview" aria-label="Changed files"></nav>
+    <header class="hero">
+      <p class="eyebrow">AI code review</p>
+      <h1>Light Review</h1>
+      <p class="intro">See which lines AI wrote, what a human reviewed, and what still needs a closer look.</p>
+      <p class="context">
+        <span class="lamp" id="lamp" aria-hidden="true"></span>
+        <span class="range" id="range"></span>
+      </p>
+    </header>
 
-    <ul class="legend" aria-label="What the colours mean">
-      <li><span class="swatch s-unreviewed"></span>AI-written, nobody has reviewed it</li>
-      <li><span class="swatch s-read"></span>AI-written, marked as read</li>
-      <li><span class="swatch s-discussed"></span>AI-written, a person commented</li>
-      <li><span class="swatch s-na"></span>Not attributed to a bot</li>
-      <li><span class="swatch s-unrecorded"></span>Unrecorded, origin unknown</li>
-    </ul>
+    <div id="review-actions" class="actions" hidden>
+      <a class="action-card action-primary" href="#overview">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h13a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2zm0 13a2 2 0 0 1 2-2h13M22 7v15H7"/></svg>
+        <span><strong>Browse changed files</strong><small>Explore code and review status</small></span>
+        <span class="action-arrow" aria-hidden="true">→</span>
+      </a>
+      <button id="next-card" class="action-card" type="button" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+        <span><strong id="next-card-label">Next unreviewed</strong><small id="next-card-detail">Jump to a block that needs review</small></span>
+        <kbd aria-hidden="true">n</kbd>
+      </button>
+    </div>
 
-    <section id="files"></section>
+    <div id="stats"></div>
+
+    <section id="code-reviews" aria-labelledby="reviews-heading">
+      <header class="section-head">
+        <h2 id="reviews-heading"><span aria-hidden="true">[</span> Code reviews</h2>
+      </header>
+      <section id="summary" aria-live="polite"></section>
+      <nav id="overview" class="overview" aria-label="Changed files"></nav>
+      <ul class="legend" aria-label="Review status legend">
+        <li><span class="swatch s-unreviewed"></span>Needs review</li>
+        <li><span class="swatch s-read"></span>Marked as read</li>
+        <li><span class="swatch s-discussed"></span>Discussed</li>
+        <li><span class="swatch s-na"></span>Not attributed</li>
+        <li><span class="swatch s-unrecorded"></span>Unrecorded</li>
+      </ul>
+      <div id="files"></div>
+    </section>
   </main>
 
   <script type="module" src="/app.js"></script>
