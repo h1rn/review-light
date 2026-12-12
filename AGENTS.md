@@ -225,13 +225,17 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 
 ## 8. Commands
 
-On Windows, double-click `Open review-light.cmd` to open the existing demo
-in the browser. `scripts/open-demo.mjs` finds `demo/repo` or the sibling
+On Windows, double-click `Open review-light.vbs` to open the existing demo
+quietly in the browser. `scripts/open-demo.mjs` finds `demo/repo` or the sibling
 `review-light-demo` clone and prefers the recording branches
-`origin/demo-baseline` / `origin/demo-recording-2`. It uses a free local port,
-keeps a visible terminal open, and does not fetch, upload sign-offs, or update
-GitHub. Close the terminal to stop it. Missing setup is explained in the terminal.
-Launcher tests are in `test/launcher.test.mjs`.
+`origin/demo-baseline` / `origin/demo-recording-2`. It uses a free local port
+and does not fetch, upload sign-offs, or update GitHub. Open reuses the running
+launcher; `Stop review-light.vbs` shuts it down. This is an explicitly started
+local process, not a Windows service or login startup task. It stays running
+after closing the browser, until Stop or shutdown. `scripts/demo-session.mjs`
+coordinates Open and Stop over a local named pipe, without killing PIDs or
+adding a web shutdown endpoint. Errors show a dialog; `Open review-light.cmd`
+is the visible troubleshooting fallback. Tests are in `test/launcher.test.mjs`.
 
 ```
 node src/cli.mjs install [project]       switch recording on in one project

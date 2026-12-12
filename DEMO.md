@@ -1,8 +1,11 @@
 # 90-second demo script
 
-For a local preview on Windows, double-click `Open review-light.cmd` in the
-project folder. It opens the existing demo in your browser; keep its terminal
-open while reviewing. This preview saves locally and does not update GitHub.
+For a local preview on Windows, double-click `Open review-light.vbs` in the
+project folder. It opens the existing demo in your browser without a terminal.
+Opening it again reuses the running server. Double-click `Stop review-light.vbs`
+when finished; closing the browser alone leaves it running until Stop or shutdown.
+It does not start automatically at login. This preview saves locally and does not
+update GitHub. If an error dialog appears, run `Open review-light.cmd` for details.
 The demo clone must already exist in `demo/repo` or beside this project as
 `review-light-demo`. The normal command with `--sync --github` below is still
 needed for a take that shows the GitHub status updating.

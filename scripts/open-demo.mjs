@@ -1,4 +1,4 @@
-// A visible, local-only launcher. Closing its terminal stops the server.
+// Local-only demo startup, shared by the visible fallback and quiet launcher.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
@@ -42,14 +42,17 @@ export async function launchDemo(projectDir = project, open = openBrowser) {
   const started = await startServer({ ...demo, port: 0 });
   console.log(`Review-light is ready: ${started.url}`);
   console.log("Reviews are saved on this computer. This launcher does not upload sign-offs.");
-  console.log("Keep this window open. Close it or press Ctrl+C to stop review-light.");
+  console.log("Use Stop review-light to shut down the desktop launcher.");
   try { await open(started.url); }
   catch { console.log(`Could not open your browser automatically. Open ${started.url} in your browser.`); }
   return started;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  launchDemo().catch(error => {
+  // Do not await this import at module scope: demo-session imports our helpers.
+  import("./demo-session.mjs").then(({ manageDemoSession }) =>
+    manageDemoSession(project, process.argv.includes("--stop") ? "stop" : "open")
+  ).catch(error => {
     console.error(`Could not open review-light: ${error.message}`);
     process.exitCode = 1;
   });

@@ -3,8 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { git } from "../src/lib/git.mjs";
 import { findDemo, launchDemo, openBrowser } from "../scripts/open-demo.mjs";
+import { manageDemoSession, requestSession, sessionPipe } from "../scripts/demo-session.mjs";
 
 process.env.REVIEW_LIGHT_STATUS = "off";
 process.env.REVIEW_LIGHT_LOGIN = "";
@@ -69,4 +72,66 @@ test("launch opens a working local page on a free port and tolerates browser fai
 test("browser launcher rejects nonlocal and malformed addresses", async () => {
   await assert.rejects(openBrowser("https://example.com/"), /Only a local/);
   await assert.rejects(openBrowser("http://127.0.0.1:1234/;command"), /Only a local/);
+});
+
+test("desktop Open reuses its server, Stop closes it, and Open can start it again", async () => {
+  const f = fixture("desktop");
+  const opened = [];
+  const open = async url => { opened.push(url); };
+  try {
+    const first = await manageDemoSession(f.project, "open", open);
+    const again = await manageDemoSession(f.project, "open", open);
+    assert.equal(first.reused, false);
+    assert.equal(again.reused, true);
+    assert.equal(first.url, again.url);
+    assert.deepEqual(opened, [first.url, first.url]);
+    assert.equal((await fetch(first.url)).status, 200);
+    await assert.rejects(requestSession(sessionPipe(f.project), "invalid"), /Unknown launcher action/);
+    assert.equal((await manageDemoSession(f.project, "stop", open)).stopped, true);
+    await assert.rejects(fetch(first.url));
+    assert.equal((await manageDemoSession(f.project, "stop", open)).stopped, false);
+    const restarted = await manageDemoSession(f.project, "open", open);
+    assert.equal(restarted.reused, false);
+    assert.equal((await fetch(restarted.url)).status, 200);
+  } finally { await manageDemoSession(f.project, "stop", open); }
+});
+
+test("simultaneous desktop opens create one server and leave separate previews alone", async () => {
+  const f = fixture("concurrent");
+  const open = async () => {};
+  const separate = await launchDemo(f.project, open);
+  try {
+    const results = await Promise.all([manageDemoSession(f.project, "open", open), manageDemoSession(f.project, "open", open)]);
+    assert.equal(results[0].url, results[1].url);
+    assert.equal(results.filter(result => !result.reused).length, 1);
+    await manageDemoSession(f.project, "stop", open);
+    assert.equal((await fetch(separate.url)).status, 200);
+  } finally {
+    await manageDemoSession(f.project, "stop", open);
+    separate.server.closeAllConnections();
+    await new Promise(resolve => separate.server.close(resolve));
+  }
+});
+
+test("failed startup releases the launcher so a later attempt can succeed", async () => {
+  const f = fixture("retry");
+  const open = async () => {};
+  f.g("update-ref", "-d", "refs/remotes/origin/demo-baseline");
+  await assert.rejects(manageDemoSession(f.project, "open", open), /git fetch origin/);
+  f.g("update-ref", "refs/remotes/origin/demo-baseline", "HEAD~1");
+  try {
+    const result = await manageDemoSession(f.project, "open", open);
+    assert.equal((await fetch(result.url)).status, 200);
+  } finally { await manageDemoSession(f.project, "stop", open); }
+});
+
+test("the desktop CLI entry point loads successfully without a circular-import deadlock", () => {
+  // Isolate the CLI's project path so this test cannot stop a real desktop session.
+  const project = path.join(temporary, "cli-entry");
+  fs.mkdirSync(project, { recursive: true });
+  const source = fileURLToPath(new URL("..", import.meta.url));
+  for (const folder of ["src", "scripts"]) fs.cpSync(path.join(source, folder), path.join(project, folder), { recursive: true });
+  const result = spawnSync(process.execPath, [path.join(project, "scripts", "open-demo.mjs"), "--stop"], { encoding: "utf8", timeout: 10000, windowsHide: true });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stderr, /unsettled top-level await/);
 });
