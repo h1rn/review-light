@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>review-light</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
   <header class="top">
@@ -13,6 +14,8 @@
       <h1>review-light</h1>
       <span class="range" id="range"></span>
     </div>
+    <button id="next" class="btn next" type="button" aria-keyshortcuts="n" title="Next unreviewed block (n), previous (p)" hidden></button>
+
     <label class="who">
       <span>Reviewing as</span>
       <input id="reviewer" type="text" placeholder="Your name" maxlength="80" autocomplete="name">
@@ -21,6 +24,7 @@
 
   <main>
     <section id="summary" aria-live="polite"></section>
+    <nav id="overview" class="overview" aria-label="Changed files"></nav>
 
     <ul class="legend" aria-label="What the colours mean">
       <li><span class="swatch s-unreviewed"></span>AI-written, nobody has reviewed it</li>

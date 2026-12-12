@@ -292,6 +292,16 @@ test("with a GitHub login, the server uses it and ignores the name the page send
   assert.ok(!JSON.stringify(saved).includes("Mallory"), "the name the page sent is not stored");
 });
 
+test("the server serves the page's lamp icon", async () => {
+  const url = await serverFor(projectWithBranch());
+
+  const icon = await fetch(url + "favicon.svg");
+  assert.equal(icon.status, 200);
+  assert.match(icon.headers.get("content-type"), /^image\/svg\+xml/);
+  assert.match(await icon.text(), /<svg/);
+  assert.match(await (await fetch(url)).text(), /<link rel="icon" href="\/favicon\.svg" type="image\/svg\+xml">/);
+});
+
 test("the server refuses other websites and non-JSON posts", async () => {
   const repo = projectWithBranch();
   const url = await serverFor(repo);
