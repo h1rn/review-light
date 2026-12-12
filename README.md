@@ -108,9 +108,10 @@ node src/cli.mjs sync [base head]      share notes and sign-offs through the rem
 changes the page's port. `--remote <name>` picks the remote for `sync`.
 
 `install` changes two things, both inside the one project you point it at:
-the project's `.claude/settings.json` (so Claude Code reports its edits) and
-the project's git hooks (`post-commit`, `post-rewrite`, `pre-push`). Nothing
-global.
+the project's `.claude/settings.local.json` (so Claude Code reports its
+edits; this file is never committed, because it holds a path on your
+computer) and the project's git hooks (`post-commit`, `post-rewrite`,
+`pre-push`). Nothing global.
 
 ## Tests
 

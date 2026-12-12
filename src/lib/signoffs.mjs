@@ -88,12 +88,7 @@ export function sync(root, remote = "origin") {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     // Notes written by the recorder on other computers.
-    tryGit(root, ["update-ref", "-d", INCOMING_NOTES]);
-    if (tryGit(root, ["fetch", "--no-tags", "--quiet", remote, `+${NOTES_FULL}:${INCOMING_NOTES}`]) !== null) {
-      report.fetchedNotes = true;
-      if (!refExists(root, NOTES_FULL)) git(root, ["update-ref", NOTES_FULL, INCOMING_NOTES]);
-      else tryGit(root, ["notes", `--ref=${NOTES_REF}`, "merge", "-s", "ours", "--quiet", INCOMING_NOTES]);
-    }
+    report.fetchedNotes = mergeRemoteNotes(root, remote) || report.fetchedNotes;
 
     // Sign-offs made by other reviewers.
     tryGit(root, ["update-ref", "-d", INCOMING_SIGNOFFS]);
@@ -137,8 +132,28 @@ function tryPush(root, remote, refs) {
   }
 }
 
-/** Push only the recorder's notes. Used by the pre-push hook so developers never forget. */
+/**
+ * Fetch the remote's notes and merge them into ours. Notes on different
+ * commits are combined; if both sides annotated the same commit, ours is kept.
+ * Returns false when the remote has no notes yet (or cannot be reached).
+ */
+function mergeRemoteNotes(root, remote) {
+  tryGit(root, ["update-ref", "-d", INCOMING_NOTES]);
+  if (tryGit(root, ["fetch", "--no-tags", "--quiet", remote, `+${NOTES_FULL}:${INCOMING_NOTES}`]) === null) return false;
+  if (!refExists(root, NOTES_FULL)) git(root, ["update-ref", NOTES_FULL, INCOMING_NOTES]);
+  else tryGit(root, ["notes", `--ref=${NOTES_REF}`, "merge", "-s", "ours", "--quiet", INCOMING_NOTES]);
+  return true;
+}
+
+/**
+ * Push the recorder's notes. Used by the pre-push hook so developers never forget.
+ * Several people push notes to the same ref, so merge theirs in first.
+ */
 export function pushNotes(root, remote) {
   if (!refExists(root, NOTES_FULL)) return false;
-  return tryPush(root, remote, [NOTES_FULL]).ok;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    mergeRemoteNotes(root, remote);
+    if (tryPush(root, remote, [NOTES_FULL]).ok) return true;
+  }
+  return false;
 }

@@ -93,21 +93,60 @@ function readSettings(file) {
 
 const isOurs = (group) => (group?.hooks ?? []).some((h) => String(h?.command ?? "").includes("record-edit.mjs"));
 
+// The hook command holds a path on this computer, so it belongs in Claude
+// Code's local settings file, which is never committed. Older versions wrote
+// it to the shared settings file; install and uninstall clean that up.
+const SHARED_SETTINGS = [".claude", "settings.json"];
+const LOCAL_SETTINGS = [".claude", "settings.local.json"];
+
+/** Remove our hook group from a settings object. Returns true if anything changed. */
+function removeOurHook(settings) {
+  const groups = settings.hooks?.PostToolUse;
+  if (!Array.isArray(groups)) return false;
+  const kept = groups.filter((g) => !isOurs(g));
+  if (kept.length === groups.length) return false;
+  if (kept.length) settings.hooks.PostToolUse = kept;
+  else delete settings.hooks.PostToolUse;
+  if (Object.keys(settings.hooks).length === 0) delete settings.hooks;
+  return true;
+}
+
+/** Take our hook out of the shared settings file, if an older install put it there. */
+function cleanSharedSettings(root) {
+  const file = path.join(root, ...SHARED_SETTINGS);
+  if (!fs.existsSync(file)) return;
+  const settings = readSettings(file);
+  if (removeOurHook(settings)) fs.writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
+}
+
+/** Make git ignore a path in this clone only, without changing any committed file. */
+function excludeLocally(root, relative) {
+  const file = path.resolve(root, git(root, ["rev-parse", "--git-path", "info/exclude"]).trim());
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (text.split(/\r?\n/).includes(relative)) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text.replace(/\n*$/, text ? "\n" : "") + relative + "\n");
+}
+
 function install(dir) {
   const root = requireRepo(dir);
   for (const name of Object.keys(GIT_HOOKS)) installGitHook(root, name);
 
-  const settingsFile = path.join(root, ".claude", "settings.json");
-  const settings = readSettings(settingsFile);
+  cleanSharedSettings(root);
+  const localFile = path.join(root, ...LOCAL_SETTINGS);
+  const settings = readSettings(localFile);
+  removeOurHook(settings);
   settings.hooks ??= {};
-  const groups = (settings.hooks.PostToolUse ?? []).filter((g) => !isOurs(g));
-  groups.push({ matcher: HOOK_MATCHER, hooks: [{ type: "command", command: RECORD_COMMAND }] });
-  settings.hooks.PostToolUse = groups;
-  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
-  fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + "\n");
+  settings.hooks.PostToolUse = [
+    ...(settings.hooks.PostToolUse ?? []),
+    { matcher: HOOK_MATCHER, hooks: [{ type: "command", command: RECORD_COMMAND }] },
+  ];
+  fs.mkdirSync(path.dirname(localFile), { recursive: true });
+  fs.writeFileSync(localFile, JSON.stringify(settings, null, 2) + "\n");
+  excludeLocally(root, LOCAL_SETTINGS.join("/"));
 
   console.log(`Recording is on for ${root}`);
-  console.log("  - Claude Code will report its file edits (project setting in .claude/settings.json)");
+  console.log("  - Claude Code will report its file edits (local setting in .claude/settings.local.json, never committed)");
   console.log("  - each commit gets a note saying which added lines a bot wrote");
   console.log("  - the notes are pushed along with the code on every git push");
   console.log("Start a new Claude Code session in this project for the setting to take effect.");
@@ -116,16 +155,14 @@ function install(dir) {
 function uninstall(dir) {
   const root = requireRepo(dir);
   for (const name of Object.keys(GIT_HOOKS)) uninstallGitHook(root, name);
-  const settingsFile = path.join(root, ".claude", "settings.json");
-  if (fs.existsSync(settingsFile)) {
-    const settings = readSettings(settingsFile);
-    const groups = (settings.hooks?.PostToolUse ?? []).filter((g) => !isOurs(g));
-    if (settings.hooks) {
-      if (groups.length) settings.hooks.PostToolUse = groups;
-      else delete settings.hooks.PostToolUse;
-      if (Object.keys(settings.hooks).length === 0) delete settings.hooks;
+  cleanSharedSettings(root);
+  const localFile = path.join(root, ...LOCAL_SETTINGS);
+  if (fs.existsSync(localFile)) {
+    const settings = readSettings(localFile);
+    if (removeOurHook(settings)) {
+      if (Object.keys(settings).length === 0) fs.rmSync(localFile);
+      else fs.writeFileSync(localFile, JSON.stringify(settings, null, 2) + "\n");
     }
-    fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + "\n");
   }
   console.log(`Recording is off for ${root}. Existing notes and the local log were left in place.`);
 }

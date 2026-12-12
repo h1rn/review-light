@@ -11,7 +11,7 @@ import { gitDir } from "../src/lib/git.mjs";
 import { markdownSummary, statusFor } from "../src/lib/github.mjs";
 import { recordFromHookInput } from "../src/lib/record.mjs";
 import { applyAction, blockStatus, loadReviews, saveReviews } from "../src/lib/reviews.mjs";
-import { loadAllReviews, mergeReviews, sync } from "../src/lib/signoffs.mjs";
+import { loadAllReviews, mergeReviews, pushNotes, sync } from "../src/lib/signoffs.mjs";
 import { summarize } from "../src/lib/summary.mjs";
 import { buildView } from "../src/lib/view.mjs";
 
@@ -185,6 +185,49 @@ test("with the hooks installed, a normal git push carries the notes along", () =
 
   const onRemote = gitIn(remote)("for-each-ref", "--format=%(refname)").split("\n");
   assert.ok(onRemote.includes("refs/notes/review-light"), "the notes ref was pushed by the pre-push hook");
+});
+
+test("two developers pushing notes keep each other's notes", () => {
+  const remote = tempDir("review-light-remote-");
+  gitIn(remote)("init", "-q", "--bare", "-b", "main");
+
+  const a = tempDir("review-light-dev-a-");
+  const ga = gitIn(a);
+  ga("init", "-q", "-b", "main");
+  configure(ga);
+  ga("remote", "add", "origin", remote);
+  const commitWithNote = (root, g, file, message) => {
+    fs.writeFileSync(path.join(root, file), `${message}\n`);
+    g("add", "-A");
+    g("commit", "-q", "-m", message);
+    const sha = g("rev-parse", "HEAD").trim();
+    writeNote(root, sha, attributeCommit(root, sha));
+    return sha;
+  };
+  const first = commitWithNote(a, ga, "a.txt", "first from A");
+  ga("push", "-q", "origin", "main");
+  assert.equal(pushNotes(a, "origin"), true);
+
+  // B clones the code but not the notes, works on a branch and pushes notes.
+  const b = tempDir("review-light-dev-b-");
+  execFileSync("git", ["clone", "-q", remote, b], { stdio: ["pipe", "pipe", "pipe"] });
+  const gb = gitIn(b);
+  configure(gb);
+  gb("checkout", "-q", "-b", "feature-b");
+  const second = commitWithNote(b, gb, "b.txt", "work from B");
+  gb("push", "-q", "origin", "feature-b");
+  assert.equal(pushNotes(b, "origin"), true, "B's push merges A's notes instead of being rejected");
+
+  // A, who has never fetched B's notes, pushes more notes.
+  const third = commitWithNote(a, ga, "a2.txt", "more from A");
+  ga("push", "-q", "origin", "main");
+  assert.equal(pushNotes(a, "origin"), true);
+
+  const onRemote = gitIn(remote)("notes", "--ref=review-light", "list")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.split(" ")[1]);
+  for (const sha of [first, second, third]) assert.ok(onRemote.includes(sha), `note for ${sha.slice(0, 8)} is on the remote`);
 });
 
 // ── what GitHub is told ────────────────────────────────────────────────────

@@ -276,10 +276,19 @@ test("install wires up one project and uninstall removes it again", () => {
 
   assert.equal(cli("install").status, 0);
   assert.equal(cli("install").status, 0, "installing twice must be harmless");
-  const settings = JSON.parse(read(repo, ".claude/settings.json"));
-  assert.deepEqual(settings.permissions, { allow: ["Bash(ls)"] }, "existing settings are kept");
+  assert.deepEqual(
+    JSON.parse(read(repo, ".claude/settings.json")),
+    { permissions: { allow: ["Bash(ls)"] } },
+    "the shared, committed settings file is left alone"
+  );
+  const settings = JSON.parse(read(repo, ".claude/settings.local.json"));
   assert.equal(settings.hooks.PostToolUse.length, 1);
   assert.match(settings.hooks.PostToolUse[0].hooks[0].command, /record-edit\.mjs/);
+  assert.equal(
+    repo.g("status", "--porcelain", "--", ".claude/settings.local.json").trim(),
+    "",
+    "the local settings file, which holds a path on this computer, is never offered for commit"
+  );
   const hook = fs.readFileSync(path.join(repo.dir, ".git", "hooks", "post-commit"), "utf8");
   assert.equal(hook.split("# >>> review-light").length - 1, 1, "the hook block appears once");
 
@@ -297,8 +306,19 @@ test("install wires up one project and uninstall removes it again", () => {
   assert.deepEqual(aiLines(readNote(repo.dir, amended), "auto.py"), [1, 2]);
 
   assert.equal(cli("uninstall").status, 0);
-  const after = JSON.parse(read(repo, ".claude/settings.json"));
-  assert.equal(after.hooks, undefined);
-  assert.deepEqual(after.permissions, { allow: ["Bash(ls)"] });
+  assert.deepEqual(JSON.parse(read(repo, ".claude/settings.json")), { permissions: { allow: ["Bash(ls)"] } });
+  assert.ok(!fs.existsSync(path.join(repo.dir, ".claude", "settings.local.json")), "an emptied local settings file is removed");
   assert.ok(!fs.existsSync(path.join(repo.dir, ".git", "hooks", "post-commit")));
+});
+
+test("install moves a hook left in the shared settings file by an older version", () => {
+  const repo = makeRepo();
+  const oldHook = { matcher: "Edit|Write", hooks: [{ type: "command", command: 'node "/old/place/src/record-edit.mjs"' }] };
+  write(repo, ".claude/settings.json", JSON.stringify({ permissions: { allow: ["Bash(ls)"] }, hooks: { PostToolUse: [oldHook] } }));
+  const run = spawnSync("node", [path.join(SRC, "cli.mjs"), "install"], { cwd: repo.dir, encoding: "utf8" });
+  assert.equal(run.status, 0);
+  assert.deepEqual(JSON.parse(read(repo, ".claude/settings.json")), { permissions: { allow: ["Bash(ls)"] } });
+  const local = JSON.parse(read(repo, ".claude/settings.local.json"));
+  assert.equal(local.hooks.PostToolUse.length, 1);
+  assert.doesNotMatch(local.hooks.PostToolUse[0].hooks[0].command, /old\/place/);
 });
