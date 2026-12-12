@@ -26,6 +26,12 @@ test("local form opens a review and blocks foreign origins", async () => {
     const home = await fetch(base);
     assert.equal(home.status, 200);
     assert.match(await home.text(), /Start with a pull request/);
+    for (const [asset, type] of [["/launch.css", "text/css"], ["/fonts/IBMPlexMono-Medium.woff2", "font/woff2"], ["/favicon.svg", "image/svg+xml"]]) {
+      const res = await fetch(base + asset);
+      assert.equal(res.status, 200, asset);
+      assert.ok(res.headers.get("content-type").startsWith(type), asset);
+    }
+    assert.equal((await fetch(base + "/fonts/../package.json")).status, 404);
     const post = (origin, body) => fetch(`${base}/open`, { method: "POST", redirect: "manual", headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded" }, body });
     assert.equal((await post("https://evil.test", "pr=https%3A%2F%2Fgithub.com%2Facme%2Fshop%2Fpull%2F12")).status, 403);
     assert.equal((await post(base, "pr=https%3A%2F%2Fevil.test%2F")).status, 400);

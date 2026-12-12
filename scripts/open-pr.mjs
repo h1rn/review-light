@@ -49,15 +49,20 @@ export function preparePr(input, folder = cache) {
 }
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open review · review-light</title><link rel="stylesheet" href="/launch.css"><main><p class="brand"><i></i>review-light</p><section><p class="eyebrow">Open a review</p><h1>Start with a pull request.</h1><p class="sub">Paste its GitHub link. Review-light will open the change and any shared review records on this computer.</p><form method="post" action="/open"><label for="pr">Pull request URL</label><div class="row"><input id="pr" name="pr" type="url" required autofocus value="${example}" placeholder="https://github.com/owner/repo/pull/123"><button>Open review <span aria-hidden="true">→</span></button></div></form>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}<p class="foot">Your GitHub CLI must be signed in for private repositories. Reviews made here stay on this computer.</p></section></main></html>`;
+const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open a review · Light Review</title><link rel="stylesheet" href="/launch.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><main><p class="brand"><span class="wordmark" aria-hidden="true"><span>[</span>LR<span>]</span></span><span>Light Review</span></p><section><p class="eyebrow">Open a review</p><h1>Start with a pull request.</h1><p class="intro">Paste its GitHub link. Light Review opens the change on this computer, with the lines AI wrote and any review records already shared.</p><form method="post" action="/open"><label for="pr">Pull request URL</label><div class="row"><input id="pr" name="pr" type="url" required autofocus value="${example}" placeholder="https://github.com/owner/repo/pull/123"><button>Open review <span aria-hidden="true">→</span></button></div>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}</form><ol class="steps" aria-label="What happens next"><li><b>01</b><span>Fetches the pull request</span></li><li><b>02</b><span>Loads which lines AI wrote</span></li><li><b>03</b><span>Opens the review here</span></li></ol><p class="foot">Your GitHub CLI must be signed in for private repositories. Reviews made here stay on this computer.</p></section></main></html>`;
+const assets = {
+  "/launch.css": [path.join(project, "scripts", "launch.css"), "text/css; charset=utf-8"],
+  "/favicon.svg": [path.join(project, "src", "web", "favicon.svg"), "image/svg+xml"],
+  ...Object.fromEntries(["Regular", "Medium", "SemiBold"].map(w => [`/fonts/IBMPlexMono-${w}.woff2`, [path.join(project, "src", "web", "fonts", `IBMPlexMono-${w}.woff2`), "font/woff2"]])),
+};
 
 export function createPortal({ prepare = preparePr, start = startServer } = {}) {
   const reviews = new Map();
   const server = http.createServer(async (req, res) => {
-    const send = (status, type, body, headers = {}) => { res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'self'; form-action 'self' http://127.0.0.1:*; frame-ancestors 'none'", ...headers }); res.end(body); };
+    const send = (status, type, body, headers = {}) => { res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self' http://127.0.0.1:*; frame-ancestors 'none'", ...headers }); res.end(body); };
     if (!/^127\.0\.0\.1(?::\d+)?$|^localhost(?::\d+)?$/.test(req.headers.host ?? "")) return send(403, "text/plain", "Local only");
     if (req.method === "GET" && req.url === "/") return send(200, "text/html; charset=utf-8", page());
-    if (req.method === "GET" && req.url === "/launch.css") return send(200, "text/css; charset=utf-8", fs.readFileSync(path.join(project, "scripts", "launch.css")));
+    if (req.method === "GET" && Object.hasOwn(assets, req.url)) return send(200, assets[req.url][1], fs.readFileSync(assets[req.url][0]));
     if (req.method !== "POST" || req.url !== "/open") return send(404, "text/plain", "Not found");
     const expectedOrigin = `http://${req.headers.host}`;
     if (req.headers.origin !== expectedOrigin || !String(req.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) return send(403, "text/plain", "Invalid form origin");
