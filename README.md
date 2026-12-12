@@ -48,7 +48,15 @@ sign-offs travel inside the project itself, in two extra git refs
 - **Developers:** after `install`, every `git push` also pushes the notes.
 - **Reviewers:** `review-light serve <base> <head> --sync --github` shares each
   sign-off as it is made and updates the status on the pull request.
-  `review-light sync <base> <head> --github` does the same in one go.
+  `review-light sync <base> <head> --github` does the same in one go. With
+  `--github`, your own GitHub account also posts one comment on the pull
+  request listing the blocks you signed off (block ids and numbers only, no
+  code), and updates it as you go. `--pr <number>` names the pull request if
+  it cannot be found from the branch.
+- **What counts on GitHub:** the GitHub Action counts only sign-offs posted in
+  those comments, and trusts the account GitHub says posted each one, never a
+  name written inside it. Comments on blocks and typed names do not count
+  there.
 - **The status on the pull request** is yellow ("pending") while AI-written
   lines are unreviewed and green once every block has a name on it. It never
   blocks merging unless `--strict` is used.
@@ -62,6 +70,7 @@ on: pull_request
 permissions:
   contents: read
   statuses: write
+  pull-requests: read
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -139,10 +148,15 @@ No dependencies. Needs Node 20+ and git.
 - **Merge commits are skipped.**
 - **The review page is not hosted.** Each reviewer runs it on their own
   computer. A hosted page is a possible later step.
-- **GitHub does not yet vouch for the name on a sign-off.** The name comes
-  from the GitHub login on the reviewer's own computer, or is typed when `gh`
-  is missing. Someone who edits the saved or shared sign-offs by hand can
-  still put any name on them.
+- **GitHub vouches for the name only in the pull request's status.** The
+  status counts sign-offs posted as comments from reviewers' own GitHub
+  accounts. On the review page, names come from the GitHub login on the
+  reviewer's computer, or are typed when `gh` is missing, and someone who edits
+  the saved or shared sign-offs by hand can still put any name there.
+- **The status follows comments only when it is recalculated:** when the
+  Action runs (a pull request opens or gets new commits) or when a reviewer
+  runs `sync --github` or `serve --sync --github`. A comment posted some other
+  way changes nothing until then.
 - **Anyone who can push to the project can push sign-offs.** They are a
   record, not a security control.
 - **A tick is not proof of reading.** Time on screen shows a window was open

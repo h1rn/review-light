@@ -119,10 +119,16 @@ It is only for building a demo from scratch.
 6. **Share sign-offs.** `review-light sync` stores sign-offs in a git ref and
    pushes it (`src/lib/signoffs.mjs`). With `serve --sync` this happens
    automatically a moment after each click.
-7. **Warn.** A commit status named `review-light` is set on the pull request
+7. **Post to the pull request.** With `--github`, `sync` and `serve --sync`
+   also post one comment from the reviewer's own GitHub account listing the
+   blocks they signed off with their login, and update it later
+   (`src/lib/prcomments.mjs`). The pull request is found from the head branch,
+   or named with `--pr <number>`.
+8. **Warn.** A commit status named `review-light` is set on the pull request
    (`src/lib/github.mjs`), by the GitHub Action (`action.yml`) when a pull
    request opens or changes, and by `sync --github` or `serve --sync --github`
-   from a reviewer's computer.
+   from a reviewer's computer. Both count only the sign-offs in those comments,
+   trusting the comment's author as GitHub reports it.
 
 ## 6. Exact rules and data formats
 
@@ -182,6 +188,40 @@ The reviewer name is kept in local storage.
 **GitHub status.** Context `review-light`, description at most 140 characters.
 `pending` for `warn`, `success` otherwise, `failure` only with `--strict`.
 
+**Sign-off comments** (`src/lib/prcomments.mjs`, T1 phase 2). One comment per
+reviewer per pull request:
+
+```
+**review-light**: @login signed off 3 of 6 AI-written blocks in this pull request.
+
+<!-- review-light:signoffs:v1
+{"v":1,"head":"<head commit>","blocks":{"<blockId>":{"seconds":40,"at":<ms>,"fast":false}}}
+-->
+```
+
+It holds only block ids, numbers and the head commit, and only the poster's
+own ticks made with their GitHub login (typed names and block comments are
+not included). The parser returns null for anything malformed or over 64 KB
+and never throws. Counting keeps comments whose `user.type` is `User` with a
+valid marker, uses `user.login` as the reviewer, ignores blocks no longer in
+the change, works out "quick" again from the seconds, and keeps the newest
+sign-off per block. The result has the shape of `reviews.json` and goes to the
+unchanged `summarize`, with the note "Only sign-offs posted from reviewers'
+own GitHub accounts are counted."
+
+- In the Action, `check --github` uses this when `PR_NUMBER` is set (passed by
+  `action.yml`), reading comments through the REST API with the workflow's
+  token, 100 per page, following `Link` headers on the API's own address
+  only. If the comments cannot be read, nothing counts and the summary says
+  why. The workflow needs `pull-requests: read`.
+- On a reviewer's computer, `sync --github` and `serve --sync --github` post or
+  update the reviewer's comment through `gh`, then set the status from the
+  comments the same way. If that fails, the status is left alone.
+- Outside both, `check` uses local and shared sign-offs as before.
+- `REVIEW_LIGHT_COMMENTS_FILE` (a JSON file of comments) replaces the API in
+  `check`, for tests only. `REVIEW_LIGHT_STATUS=off` also stops comments being
+  posted.
+
 **Page server.** Listens on 127.0.0.1 only; refuses requests whose Host is not
 localhost; POST requires `Content-Type: application/json` and at most 64 KB;
 strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`,
@@ -209,12 +249,13 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`,
 | `src/lib/view.mjs` | Diff hunks and blocks for the page |
 | `src/lib/reviews.mjs` | Ticks, comments, the quick flag |
 | `src/lib/identity.mjs` | The reviewer's GitHub login, from `gh` |
+| `src/lib/prcomments.mjs` | Sign-off comments on the pull request: format, parse, post, count |
 | `src/lib/signoffs.mjs` | Merging and sharing sign-offs and notes through git refs |
 | `src/lib/summary.mjs` | Headline numbers and warning text |
 | `src/lib/github.mjs` | Commit status and the Action's run summary |
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
-| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs`, `identity.test.mjs` | 37 tests |
+| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs`, `identity.test.mjs`, `prcomments.test.mjs` | 43 tests |
 | `DEMO.md`, `README.md`, `docs/TASKS.md` | Pitch, user docs, team tasks |
 
 ## 8. Commands
@@ -227,7 +268,7 @@ node src/cli.mjs report [commit]         which lines of one commit a bot wrote (
 node src/cli.mjs range <base> <head>     the pull-request view (--json)
 node src/cli.mjs serve <base> <head>     the review page (--port, --sync, --github, --remote)
 node src/cli.mjs check <base> <head>     the warning (--strict exits 1 on warn, --json, --github)
-node src/cli.mjs sync [base head]        share notes and sign-offs (--github sets the status)
+node src/cli.mjs sync [base head]        share notes and sign-offs (--github posts your sign-off comment and sets the status; --pr <number>)
 ```
 
 `--repo <folder>` runs any command against another project.
@@ -312,11 +353,17 @@ page, sharing through git refs, the GitHub status and the Action.
 Known limits:
 - One bot only (Claude Code). Task B1 adds Gemini CLI.
 - Edits a bot makes by running shell commands are not recorded.
-- The name on a sign-off comes from the GitHub login on the reviewer's own
-  computer (T1 phase 1), or is typed and marked unverified when `gh` is
-  missing. GitHub does not yet vouch for it: T1 phase 2 does that.
-- Anyone who can push to the project can push sign-offs, with any name in
-  them; they are a record, not a security control (until T1 phase 2).
+- On the review page, the name on a sign-off comes from the GitHub login on
+  the reviewer's own computer, or is typed and marked unverified when `gh` is
+  missing. Anyone who can push can still edit shared sign-offs by hand, so the
+  page is a record, not a security control.
+- The pull request's status counts only sign-off comments from reviewers' own
+  GitHub accounts (T1 phase 2). It is recalculated only when the Action runs or
+  a reviewer runs `sync --github` / `serve --sync --github`.
+- Block comments ("discussed") and typed names count on the page but not in
+  the pull request's status.
+- T1 phase 2 has not yet been checked end to end on the real demo (needs
+  access to `h1rn/review-light-demo` and a real Action run).
 - The review page runs on each reviewer's computer; it is not hosted.
 - Merge commits are skipped; squash merges on GitHub lose the notes.
 - Code pasted in by hand, or written by a bot without the recorder, is "not

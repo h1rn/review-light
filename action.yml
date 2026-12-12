@@ -26,6 +26,10 @@ runs:
         GITHUB_TOKEN: ${{ inputs.token }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Sign-offs are counted only from comments posted by reviewers' own
+        # GitHub accounts on this pull request.
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         STRICT: ${{ inputs.strict }}
       run: |
         if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
