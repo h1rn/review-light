@@ -9,7 +9,8 @@ const state = {
   dwell: loadDwell(), // blockId -> seconds on screen
   onScreen: new Set(),
   lastActivity: Date.now(),
-  openForms: new Set(),
+  selected: null, // id of the block the action bar is for
+  commentOpen: false,
 };
 
 // ── tiny DOM helper ────────────────────────────────────────────────────────
@@ -133,7 +134,7 @@ function renderSummary() {
           "div",
           { class: "cap" },
           h("span", { text: `${s.blocksReviewed} of ${plural(s.blocks, "AI-written block")} reviewed` }),
-          s.unreviewed > 0 ? h("span", { class: "keys" }, "Press ", h("kbd", { text: "n" }), " for the next unreviewed block, ", h("kbd", { text: "p" }), " for the previous one") : null
+          s.unreviewed > 0 ? h("span", { class: "keys" }, "Press ", h("kbd", { text: "n" }), " for the next unreviewed block, then ", h("kbd", { text: "Enter" }), " to mark it as read. ", h("kbd", { text: "p" }), " goes back.") : null
         )
       )
     );
@@ -162,71 +163,72 @@ function fileChips(file) {
   return chips;
 }
 
-function lineRow(line) {
+/**
+ * How a reviewer is shown. Once GitHub sign-in (task T1) records `verified`,
+ * a GitHub login shows as @login and a typed name is marked unverified.
+ */
+function signedName(entry) {
+  if (entry.verified === true && entry.login) return `@${entry.login}`;
+  if (entry.verified === false) return `${entry.reviewer} (unverified)`;
+  return entry.reviewer;
+}
+
+const STATUS_LABEL = { unreviewed: "AI-written, not reviewed", read: "AI-written, marked as read", discussed: "AI-written, discussed" };
+
+const findBlock = (id) => {
+  const file = state.data.view.files.find((f) => f.blocks.some((b) => b.id === id));
+  return file ? { file, block: file.blocks.find((b) => b.id === id) } : null;
+};
+const bodyOf = (id) => document.querySelector(`tbody.block[data-block="${CSS.escape(id)}"]`);
+const blockClass = (id) => `block ${state.data.reviews[id].status}${state.selected === id ? " selected" : ""}`;
+
+/** The short state shown at the right end of a block's first line. */
+function tagText(record) {
+  const parts = [];
+  if (record.ticked) parts.push(`Read by ${signedName(record.ticked)}${record.ticked.fast ? " · quick" : ""}`);
+  if (record.comments.length) parts.push(plural(record.comments.length, "comment"));
+  return parts.length ? parts.join(" · ") : "Not reviewed";
+}
+
+// The block's tbody handles the click, so this button only needs to be focusable.
+function blockTag(block) {
+  const record = state.data.reviews[block.id];
+  return h("button", {
+    class: "tag-btn",
+    type: "button",
+    title: `${STATUS_LABEL[record.status]}, ${plural(block.lines, "line")}. Click to select.`,
+    text: tagText(record),
+  });
+}
+
+function lineRow(line, block) {
   const mark = line.type === "add" ? "+" : line.type === "del" ? "−" : "";
   const cls = line.type === "add" ? `add ${line.kind}` : line.type;
+  const first = block && line.type === "add" && line.n === block.start;
   return h(
     "tr",
     { class: cls },
     h("td", { class: "no old", text: line.old ?? "" }),
     h("td", { class: "no new", text: line.n ?? "" }),
     h("td", { class: "mark", text: mark }),
-    h("td", { class: "code", text: line.text === "" ? " " : line.text })
+    h("td", { class: "code", text: line.text === "" ? " " : line.text }),
+    h("td", { class: "side" }, first ? blockTag(block) : null)
   );
 }
 
-function blockHead(block) {
+/** Comments sit under their block, and only when there are some. */
+function notesRow(block) {
   const record = state.data.reviews[block.id];
-  const status = record.status;
-  const label = { unreviewed: "AI-written, not reviewed", read: "AI-written, marked as read", discussed: "AI-written, discussed" }[status];
-
-  const row = h("div", { class: "bh" }, h("span", { class: "label", text: label }), h("span", { class: "meta", text: plural(block.lines, "line") }));
-
-  if (record.ticked) {
-    row.append(h("span", { class: "meta", text: `Read by ${record.ticked.reviewer} after ${seconds(record.ticked.seconds)} on screen` }));
-    if (record.ticked.fast) {
-      row.append(h("span", { class: "chip amber", text: `Quick: under ${seconds(record.expectedSeconds)} for ${plural(block.lines, "line")}` }));
-    }
-  }
-  row.append(h("span", { class: "spacer" }));
-
-  if (!record.ticked) {
-    row.append(h("span", { class: "dwell", dataset: { dwell: block.id }, text: `On screen ${seconds(state.dwell[block.id] ?? 0)}` }));
-    row.append(h("button", { class: "btn primary", type: "button", onclick: () => tick(block), text: "Mark as read" }));
-  } else {
-    row.append(h("button", { class: "btn quiet", type: "button", onclick: () => guarded(block, () => act(block.id, "untick")), text: "Undo" }));
-  }
-  row.append(h("button", { class: "btn", type: "button", onclick: () => toggleForm(block), text: "Comment" }));
-
-  const cell = h("td", { colspan: 4 }, row);
-
-  if (record.comments.length) {
-    cell.append(
-      h("ul", { class: "comments" }, record.comments.map((c) => h("li", {}, h("span", { class: "by", text: `${c.reviewer}: ` }), c.text)))
-    );
-  }
-  if (state.openForms.has(block.id)) {
-    const area = h("textarea", { placeholder: "What did you notice in this block?", maxlength: 2000, "aria-label": "Comment on this block" });
-    const save = () =>
-      guarded(block, async () => {
-        if (!area.value.trim()) return area.focus();
-        await act(block.id, "comment", { text: area.value });
-        state.openForms.delete(block.id);
-        refreshBlock(block.id);
-      });
-    cell.append(
-      h(
-        "div",
-        { class: "comment-form" },
-        area,
-        h("button", { class: "btn primary", type: "button", onclick: save, text: "Save" }),
-        h("button", { class: "btn quiet", type: "button", onclick: () => toggleForm(block), text: "Cancel" })
-      )
-    );
-    queueMicrotask(() => area.focus());
-  }
-  cell.append(h("div", { class: "hint", dataset: { hint: block.id }, hidden: true }));
-  return h("tr", { class: "block-head" }, cell);
+  if (!record.comments.length) return null;
+  return h(
+    "tr",
+    { class: "notes" },
+    h(
+      "td",
+      { colspan: 5 },
+      h("ul", { class: "comments" }, record.comments.map((c) => h("li", {}, h("span", { class: "by", text: `${signedName(c)}: ` }), c.text)))
+    )
+  );
 }
 
 function renderFile(file) {
@@ -234,7 +236,7 @@ function renderFile(file) {
   const table = h("table", { class: "diff" });
 
   for (const hunk of file.hunks) {
-    table.append(h("tbody", { class: "sep" }, h("tr", {}, h("td", { colspan: 4, text: hunk.header ? `⋯ ${hunk.header}` : "⋯" }))));
+    table.append(h("tbody", { class: "sep" }, h("tr", {}, h("td", { colspan: 5, text: hunk.header ? `⋯ ${hunk.header}` : "⋯" }))));
     let body = null;
     let bodyBlock = null;
     for (const line of hunk.lines) {
@@ -242,16 +244,19 @@ function renderFile(file) {
       if (!body || id !== bodyBlock) {
         bodyBlock = id;
         if (id) {
-          const record = state.data.reviews[id];
-          body = h("tbody", { class: `block ${record.status}`, dataset: { block: id } }, blockHead(blocks.get(id)));
+          body = h("tbody", { class: blockClass(id), dataset: { block: id }, onclick: () => selectBlock(id, { focus: true }) });
           observer.observe(body);
         } else {
           body = h("tbody", { class: "plain" });
         }
         table.append(body);
       }
-      body.append(lineRow(line));
+      body.append(lineRow(line, id ? blocks.get(id) : null));
     }
+  }
+  for (const block of file.blocks) {
+    const notes = notesRow(block);
+    if (notes) table.querySelector(`tbody.block[data-block="${CSS.escape(block.id)}"]`)?.append(notes);
   }
 
   return h(
@@ -274,27 +279,128 @@ function render() {
     return;
   }
   files.replaceChildren(...data.view.files.map(renderFile));
+  renderBar();
 }
 
-/** Redraw one block's header, colour and its file's chips after a change. */
+/** Redraw one block's colour, tag, comments, its file's chips and, if selected, the action bar. */
 function refreshBlock(id) {
-  const body = document.querySelector(`tbody.block[data-block="${CSS.escape(id)}"]`);
-  if (!body) return;
-  const file = state.data.view.files.find((f) => f.blocks.some((b) => b.id === id));
-  const block = file.blocks.find((b) => b.id === id);
-  body.className = `block ${state.data.reviews[id].status}`;
-  body.querySelector("tr.block-head").replaceWith(blockHead(block));
-  const article = body.closest("article.file");
-  article.querySelector(".chips").replaceChildren(...fileChips(file));
+  const body = bodyOf(id);
+  const found = findBlock(id);
+  if (!body || !found) return;
+  body.className = blockClass(id);
+  body.querySelector(".tag-btn")?.replaceWith(blockTag(found.block));
+  body.querySelector("tr.notes")?.remove();
+  const notes = notesRow(found.block);
+  if (notes) body.append(notes);
+  body.closest("article.file").querySelector(".chips").replaceChildren(...fileChips(found.file));
+  if (state.selected === id) renderBar();
+}
+
+// ── the selected block and its action bar ──────────────────────────────────
+//
+// The code reads as one piece; the buttons for the selected block live in a
+// bar fixed to the bottom of the window instead of between the lines.
+
+function selectBlock(id, { focus = false } = {}) {
+  const previous = state.selected;
+  if (previous !== id) {
+    state.selected = id;
+    state.commentOpen = false;
+    if (previous && bodyOf(previous)) bodyOf(previous).className = blockClass(previous);
+    if (bodyOf(id)) bodyOf(id).className = blockClass(id);
+  }
+  renderBar();
+  // Focus "Mark as read" so Enter signs the block off. Never focus "Undo" this way.
+  if (focus) document.querySelector("#actionbar .btn.primary")?.focus({ preventScroll: true });
+}
+
+function deselect() {
+  const previous = state.selected;
+  state.selected = null;
+  state.commentOpen = false;
+  if (previous && bodyOf(previous)) bodyOf(previous).className = blockClass(previous);
+  renderBar();
+}
+
+function commentForm(block) {
+  const area = h("textarea", { placeholder: "What did you notice in this block?", maxlength: 2000, "aria-label": "Comment on this block" });
+  const save = () =>
+    guarded(block, async () => {
+      if (!area.value.trim()) return area.focus();
+      await act(block.id, "comment", { text: area.value });
+      state.commentOpen = false;
+      renderBar();
+    });
+  queueMicrotask(() => area.focus());
+  return h(
+    "div",
+    { class: "comment-form" },
+    area,
+    h("button", { class: "btn primary", type: "button", onclick: save, text: "Save" }),
+    h("button", { class: "btn quiet", type: "button", onclick: () => toggleForm(block), text: "Cancel" })
+  );
+}
+
+function renderBar() {
+  const bar = document.getElementById("actionbar");
+  const found = state.selected ? findBlock(state.selected) : null;
+  if (!found) {
+    bar.hidden = true;
+    bar.replaceChildren();
+    document.body.style.removeProperty("--bar-space");
+    return;
+  }
+  const { file, block } = found;
+  const record = state.data.reviews[block.id];
+  const lines = block.start === block.end ? `line ${block.start}` : `lines ${block.start}–${block.end}`;
+
+  const status = record.ticked
+    ? [
+        h("span", { class: "meta", text: `Read by ${signedName(record.ticked)} after ${seconds(record.ticked.seconds)} on screen` }),
+        record.ticked.fast ? h("span", { class: "chip amber", text: `Quick: under ${seconds(record.expectedSeconds)} for ${plural(block.lines, "line")}` }) : null,
+      ]
+    : [h("span", { class: "meta dwell", dataset: { dwell: block.id }, text: `On screen ${seconds(state.dwell[block.id] ?? 0)}` })];
+
+  const row = h(
+    "div",
+    { class: "bar-row" },
+    h("span", { class: "label", text: STATUS_LABEL[record.status] }),
+    h("span", { class: "where", text: `${file.path} · ${lines}` }),
+    ...status,
+    h(
+      "span",
+      { class: "bar-actions" },
+      record.ticked
+        ? h("button", { class: "btn quiet", type: "button", onclick: () => guarded(block, () => act(block.id, "untick")), text: "Undo" })
+        : h("button", { class: "btn primary", type: "button", onclick: () => tick(block), text: "Mark as read" }),
+      h("button", { class: "btn", type: "button", "aria-expanded": String(state.commentOpen), onclick: () => toggleForm(block), text: "Comment" }),
+      h("button", { class: "btn quiet close", type: "button", "aria-label": "Close", title: "Close (Esc)", onclick: deselect, text: "×" })
+    )
+  );
+
+  bar.className = `actionbar ${record.status}`;
+  bar.replaceChildren(
+    h(
+      "div",
+      { class: "bar-in" },
+      state.commentOpen ? commentForm(block) : null,
+      row,
+      h("div", { class: "hint", role: "status", dataset: { hint: block.id }, hidden: true })
+    )
+  );
+  bar.hidden = false;
+  document.body.style.setProperty("--bar-space", `${bar.offsetHeight}px`);
 }
 
 // ── actions ────────────────────────────────────────────────────────────────
 
 function showHint(blockId, message) {
-  const hint = document.querySelector(`[data-hint="${CSS.escape(blockId)}"]`);
+  if (state.selected !== blockId) selectBlock(blockId);
+  const hint = document.querySelector(`#actionbar [data-hint="${CSS.escape(blockId)}"]`);
   if (!hint) return;
   hint.textContent = message;
   hint.hidden = false;
+  document.body.style.setProperty("--bar-space", `${document.getElementById("actionbar").offsetHeight}px`);
 }
 
 /** Run an action only once a reviewer name is set, and show any error next to the block. */
@@ -316,9 +422,9 @@ async function guarded(block, fn) {
 const tick = (block) => guarded(block, () => act(block.id, "tick", { seconds: state.dwell[block.id] ?? 0 }));
 
 function toggleForm(block) {
-  if (state.openForms.has(block.id)) state.openForms.delete(block.id);
-  else state.openForms.add(block.id);
-  refreshBlock(block.id);
+  if (state.selected !== block.id) selectBlock(block.id);
+  state.commentOpen = !state.commentOpen;
+  renderBar();
 }
 
 // ── changed files overview ─────────────────────────────────────────────────
@@ -390,7 +496,7 @@ function scrollToFile(path) {
 function scrollToBlock(body) {
   const scrollY = scrollPageTo(window.scrollY + body.getBoundingClientRect().top - coveredAbove(body));
   lastJump = { body, scrollY, at: Date.now() };
-  body.querySelector("tr.block-head .btn.primary")?.focus({ preventScroll: true });
+  selectBlock(body.dataset.block, { focus: true });
 }
 
 const onScreen = (el) => {
@@ -399,14 +505,14 @@ const onScreen = (el) => {
 };
 
 /**
- * Which block the reviewer is on, as an index into `bodies`: the block holding
- * keyboard focus, else the one "next" last went to (if the page has not been
- * scrolled since), else the last block whose top has reached the top of the
- * reading area. -1 means above the first block.
+ * Which block the reviewer is on, as an index into `bodies`: the selected
+ * block if it is on screen, else the one "next" last went to (if the page has
+ * not been scrolled since), else the last block whose top has reached the top
+ * of the reading area. -1 means above the first block.
  */
 function currentIndex(bodies) {
-  const focused = document.activeElement?.closest?.("tbody.block");
-  if (focused && onScreen(focused)) return bodies.indexOf(focused);
+  const selected = state.selected ? bodies.find((body) => body.dataset.block === state.selected) : null;
+  if (selected && onScreen(selected)) return bodies.indexOf(selected);
 
   if (lastJump && bodies.includes(lastJump.body)) {
     const stillThere = Math.abs(window.scrollY - lastJump.scrollY) <= SLACK_PX;
@@ -449,6 +555,11 @@ document.getElementById("next").addEventListener("click", () => goToUnreviewed(1
 
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  if (event.key === "Escape" && state.selected) {
+    if (state.commentOpen) toggleForm(findBlock(state.selected).block);
+    else deselect();
+    return;
+  }
   if (event.target.closest?.("input, textarea, select, [contenteditable]")) return; // They are typing.
   const key = event.key.toLowerCase();
   if (key !== "n" && key !== "p") return;
@@ -467,6 +578,11 @@ const observer = new IntersectionObserver(
       const visible = entry.isIntersecting && (entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= window.innerHeight * 0.4);
       if (visible) state.onScreen.add(id);
       else state.onScreen.delete(id);
+      // Once the selected block has scrolled right off the screen, close its
+      // bar, so nobody signs off a block they are not looking at. Not while a
+      // comment is being written, and not during a jump to it.
+      const jumping = lastJump?.body === entry.target && Date.now() - lastJump.at < 1500;
+      if (!entry.isIntersecting && id === state.selected && !state.commentOpen && !jumping) deselect();
     }
   },
   { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] }

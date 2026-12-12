@@ -196,9 +196,6 @@ main { max-width: 1120px; margin: 0 auto; padding: 24px; }
 .chip.green { background: var(--green-bg); color: var(--green); }
 
 .scroll { overflow-x: auto; container-type: inline-size; }
-/* Long code lines make a diff wider than the screen. Keep each block's header,
-   comments and comment form within the visible width so its buttons stay in view. */
-tr.block-head td > * { position: sticky; left: 16px; width: calc(100cqw - 28px); }
 table.diff { width: 100%; border-collapse: collapse; font: 13px/1.55 var(--mono); background: var(--code-bg); }
 table.diff td { padding: 0; vertical-align: top; }
 td.no {
@@ -207,6 +204,9 @@ td.no {
 }
 td.mark { width: 1%; min-width: 22px; padding: 0 6px; color: var(--grey); user-select: none; text-align: center; }
 td.code { padding: 0 12px 0 8px; white-space: pre; tab-size: 4; }
+/* The last column holds a block's tag. It sticks to the right edge, so the tag
+   stays in view when long code lines make the diff scroll sideways. */
+td.side { position: sticky; right: 0; width: 1%; padding: 0 8px 0 0; text-align: right; white-space: nowrap; background: inherit; }
 
 tr.del td.code, tr.del td.mark { color: var(--muted); }
 tr.del { background: var(--del-bg); }
@@ -227,18 +227,20 @@ tbody.block.read { --c: var(--amber); --c-bg: var(--amber-bg); }
 tbody.block.discussed { --c: var(--green); --c-bg: var(--green-bg); }
 tbody.block tr.add { background: var(--c-bg); }
 tbody.block tr > td:first-child { box-shadow: inset 4px 0 0 var(--c); }
+tbody.block { cursor: pointer; }
+tbody.block:hover tr > td:first-child,
+tbody.block.selected tr > td:first-child { box-shadow: inset 7px 0 0 var(--c); }
+tbody.block.selected { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-tr.block-head td {
-  padding: 8px 12px 8px 16px;
-  background: var(--panel);
-  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-  font: 13px/1.4 var(--sans); white-space: normal;
+.tag-btn {
+  max-width: 34ch; padding: 1px 8px; overflow: hidden; text-overflow: ellipsis; vertical-align: top;
+  background: var(--panel); color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius: 999px;
+  font: 600 11.5px/16px var(--sans); cursor: pointer;
 }
-.bh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.bh .label { font-weight: 650; color: var(--c); }
-.bh .meta { color: var(--muted); }
-.bh .spacer { flex: 1; }
-.bh .dwell { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+tr.notes td { padding: 2px 12px 8px 16px; background: var(--c-bg); font: 13px/1.45 var(--sans); white-space: normal; cursor: default; }
+/* Keep comments within the visible width when the diff scrolls sideways. */
+tr.notes td > ul { position: sticky; left: 16px; width: calc(100cqw - 28px); }
 
 .btn {
   padding: 4px 12px;
@@ -252,10 +254,10 @@ tr.block-head td {
 .btn.quiet:hover { color: var(--text); text-decoration: underline; }
 
 .comments { margin: 8px 0 0; padding: 0; list-style: none; }
-.comments li { padding: 6px 10px; margin-top: 4px; background: var(--green-bg); border-radius: 6px; }
+.comments li { padding: 6px 10px; margin-top: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 .comments .by { font-weight: 650; }
 
-.comment-form { display: flex; gap: 8px; margin-top: 8px; align-items: flex-start; }
+.comment-form { display: flex; gap: 8px; margin-bottom: 10px; align-items: flex-start; }
 .comment-form textarea {
   flex: 1; min-height: 58px; padding: 8px 10px; resize: vertical;
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
@@ -266,9 +268,29 @@ tr.block-head td {
 .error { color: var(--red); }
 .error p { margin: 0 0 14px; }
 
+/* ── action bar for the selected block ───────────────── */
+
+main { padding-bottom: calc(24px + var(--bar-space, 0px)); }
+.actionbar {
+  --c: var(--red);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  background: var(--panel); border-top: 3px solid var(--c);
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 0.12);
+}
+.actionbar.read { --c: var(--amber); }
+.actionbar.discussed { --c: var(--green); }
+.bar-in { max-width: 1120px; margin: 0 auto; padding: 10px 24px; }
+.bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; }
+.bar-row .label { font-weight: 650; color: var(--c); }
+.bar-row .where { font: 13px var(--mono); overflow-wrap: anywhere; }
+.bar-row .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.bar-row .close { font-size: 20px; line-height: 1; padding: 2px 8px; }
+
 @media (max-width: 720px) {
   main { padding: 14px; }
   .top { padding: 0 14px; }
+  .bar-in { padding: 10px 14px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .who span { display: none; }
   .who input { width: 130px; }

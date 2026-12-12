@@ -111,11 +111,15 @@ It is only for building a demo from scratch.
    `unrecorded` (its commit has no note).
 5. **Review.** `review-light serve <base> <head>` starts a page on the
    reviewer's own computer (`src/server.mjs`, `src/web/`). Bot-written lines
-   are grouped into blocks (`src/lib/view.mjs`). The reviewer types a name and
-   marks blocks as read or comments on them (`src/lib/reviews.mjs`). The
-   "Next unreviewed" button in the top bar, or the `n` and `p` keys, move
-   between unreviewed blocks; a "Changed files" list under the progress bar
-   jumps to each file.
+   are grouped into blocks (`src/lib/view.mjs`). Each file reads as one
+   piece of code: blocks are highlighted, with a small status tag at the end of
+   their first line, and nothing is inserted between lines except comments.
+   Clicking a block, or the "Next unreviewed" button and the `n`/`p` keys,
+   selects it and opens a bar fixed to the bottom of the window. There the
+   reviewer, after typing a name, marks it as read (Enter does this after `n`)
+   or comments on it (`src/lib/reviews.mjs`). Esc or scrolling the block off
+   screen closes the bar. A "Changed files" list under the progress bar jumps
+   to each file.
 6. **Share sign-offs.** `review-light sync` stores sign-offs in a git ref and
    pushes it (`src/lib/signoffs.mjs`). With `serve --sync` this happens
    automatically a moment after each click.
