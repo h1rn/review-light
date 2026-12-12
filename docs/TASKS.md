@@ -14,27 +14,32 @@ and assume AI coding tools do much of the typing.
 | ID | Task | Owner | Needs first | Estimate |
 |---|---|---|---|---|
 | P1 | Demo reset command | Pitch lead | nothing | 2–3 h |
-| P2 | Repository automation | Pitch lead | nothing | 1–2 h |
+| P2 | Rename the automation's green tick | Pitch lead | nothing | 0.5 h |
 | P3 | Review page polish | Pitch lead | nothing (coordinate with T1) | 4–6 h |
 | P4 | Pitch for three speakers | Pitch lead | T1 phase 1, B2 result | 3–4 h |
 | P5 | Rules check | Pitch lead | nothing, do before the event | 1 h |
 | P6 | Rehearsals | Pitch lead, everyone attends | P1, P4 | 3–4 h |
-| P7 | Going public | Pitch lead | B3 | 0.5 h |
-| T1 | Verified reviewer identity | Technical lead | nothing (P1 for one step) | 12–16 h |
+| T1 | GitHub sign-in for reviewer names | Technical lead | nothing (P1 for one step) | 10–14 h |
 | T2 | Technical Q&A sheet | Technical lead | nothing | 2–3 h |
 | T3 | Backup video | Technical lead | P1, P3, P4 frozen | 1–2 h |
 | B1 | Second coding bot (Gemini CLI) | Builder | nothing | 8–12 h |
-| B2 | The bug test | Builder | P1 | 5–7 h |
-| B3 | The public README | Builder | B1, T1 mostly done | 2–3 h |
+| B2 | The five-person bug test | Builder | P1 | 5–7 h |
+| B3 | The README | Builder | B1, T1 mostly done | 2–3 h |
+
+Rough totals: Pitch lead 14–19 h, Technical lead 13–19 h, Builder 15–22 h.
+This is the split the team agreed. Extra ideas are listed at the end under
+"Optional extras"; nobody owns them unless the team agrees. Two small steps
+only the repository owner can do (inviting teammates, making the
+repositories public) are listed separately and are not part of the split.
 
 ## Timeline
 
 | Stretch | Pitch lead | Technical lead | Builder |
 |---|---|---|---|
 | Before the event | P5 rules check | Read the code | Read the code |
-| First quarter | P1, then P2 | T1 phase 1 | B1 steps 1–3 |
-| Middle half | P3, first P6 run at the halfway point | T1 phases 2–3, T2 | B1 steps 4–8, B2 sessions |
-| Last 8 hours, code frozen | P4 final, P6 runs, P7 | T3, fix real bugs only | B2 write-up, B3 |
+| First quarter | P1, then P2 | T1 phase 1 | B1 steps 1–2 |
+| Middle half | P3, first P6 run at the halfway point | T1 phase 2, T2 | B1 steps 3–7, B2 sessions |
+| Last 8 hours, code frozen | P4 final, P6 runs, going public | T3, fix real bugs only | B2 write-up, B3 |
 
 **Hand-offs that block someone:** P1 must be merged before the bug test
 sessions (B2) and rehearsals (P6). The B2 result and T1 phase 1 feed the final
@@ -124,15 +129,16 @@ need to do that part.
 **Done when** the tests pass, the manual check works, and `DEMO.md`'s
 "Before you go on" list uses the command.
 
-## P2. Repository automation
+## P2. Rename the automation's green tick
 
-Small configuration files, no program code. Pushing changes to
-`.github/workflows/` needs the `workflow` permission, which the Pitch lead's
-login already has.
+**Goal.** On pull request #1, the automation's job shows up as a green tick
+called "check". That reads as "the code passed", which is not what it means:
+it only means the warning was updated. Give the job a name that says so.
 
-**A. Rename the demo's job.** In `review-light-demo`, edit
-`.github/workflows/review-light.yml` and add a name to the job, so its green
-tick does not read as "the code passed":
+**Touches.** One file in the `review-light-demo` repository:
+`.github/workflows/review-light.yml`. No program code.
+
+**Change.** Add a `name` line to the job:
 
 ```yaml
 jobs:
@@ -140,66 +146,13 @@ jobs:
     name: Update review-light status
 ```
 
-**B. Run the tests on every pull request** in `review-light`. Create
-`.github/workflows/test.yml`:
+Pushing changes to `.github/workflows/` needs the `workflow` permission on
+your GitHub login, which the Pitch lead's login already has.
 
-```yaml
-name: tests
-on:
-  push:
-    branches: [main]
-  pull_request:
-permissions:
-  contents: read
-jobs:
-  test:
-    name: Tests (${{ matrix.os }}, Node ${{ matrix.node }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: [20, 22]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ matrix.node }}
-      - run: git config --global user.name "CI"
-      - run: git config --global user.email "ci@example.com"
-      - run: node --test
-```
-
-**C. Use review-light on itself.** Create
-`.github/workflows/review-light.yml` in `review-light`:
-
-```yaml
-name: review-light
-on: pull_request
-permissions:
-  contents: read
-  statuses: write
-jobs:
-  check:
-    name: Update review-light status
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: ./
-```
-
-**D. Fix the README's workflow example.** Replace `OWNER/review-light@main`
-with `h1rn/review-light@main` and add the job name. (B3 rewrites the README
-later; keep this snippet.)
-
-**T1 will later add** `pull-requests: read` to the `permissions` of both
-review-light workflows. Leave room for it; do not add it yourself.
-
-**Done when** a pull request in `review-light` shows four green test jobs
-(two systems, two Node versions) and a `review-light` status, and pull
-request #1 in the demo shows the renamed job after a re-run.
+**Done when** pull request #1 shows the job as "Update review-light status"
+after the workflow runs again (close and reopen the pull request, or use
+"Re-run jobs" on its Checks tab), and the yellow review-light warning is
+unchanged.
 
 ## P3. Review page polish
 
@@ -269,9 +222,9 @@ overview, both zoom levels and the error state (stop the server and reload).
 3. Stay at or under about 210 spoken words in total.
 4. After T1 phase 1, add that the name on a sign-off comes from the
    reviewer's GitHub account, not a text box.
-5. The person who signs off on stage must not be the author of pull request
-   #1 (that is the Pitch lead's account), because T1 phase 3 does not count
-   self-review. This is why the Builder drives the demo.
+5. The Builder drives the demo with their own GitHub login. Pull request #1
+   was opened by the Pitch lead's account, so having someone else sign off
+   also looks right on stage.
 6. After B2, end with its result in one sentence.
 7. Write a 30-second version for walk-up judging at a table.
 8. Link `docs/QA.md` (T2) instead of repeating its answers.
@@ -311,7 +264,14 @@ dates.
 - Five minutes of questions after each run, using `docs/QA.md`.
 - Record one run on a phone and watch it back together.
 
-## P7. Going public (last)
+## Owner-only steps (not part of the split)
+
+Only the repository owner can do these on GitHub. Each takes a few minutes.
+
+**Inviting teammates.** For both repositories: Settings, Collaborators, Add
+people. Each teammate accepts the invitation from GitHub's email.
+
+**Going public (last).**
 
 1. Wait until B3 is merged.
 2. Search both repositories for things that should not be public:
@@ -329,13 +289,12 @@ dates.
 
 # Technical lead
 
-## T1. Verified reviewer identity
+## T1. GitHub sign-in for reviewer names
 
-**Goal.** The name on a sign-off comes from the reviewer's GitHub account,
-the pull-request warning counts only sign-offs that GitHub itself vouches for,
-and the person who opened a pull request cannot sign off their own bot's
-code. Three phases; each must leave the project working and tested, so the
-team can stop after any of them.
+**Goal.** The name on a sign-off comes from the reviewer's GitHub account
+instead of a text box, and the pull-request warning counts only sign-offs
+that GitHub itself vouches for. Two phases; each must leave the project
+working and tested, so the team can stop after phase 1 if time runs short.
 
 **Touches.** New `src/lib/identity.mjs` and `src/lib/prcomments.mjs`;
 changes to `src/lib/reviews.mjs`, `src/server.mjs`, `src/web/app.js`
@@ -429,20 +388,14 @@ so the Action trusts only the comment's author, never a name inside it.
    request #1; re-running the workflow updates the status; the reset removes
    the comment.
 
-### Phase 3: no self-review
-
-1. Sign-offs by the pull request's author are not counted: `PR_AUTHOR` in
-   the Action, `author.login` from `gh pr list` on a computer. An Action input
-   `allow-self-review` (default `"false"`) turns this off.
-2. On the page, when the signed-in login is the author, show: "You opened
-   this pull request, so your sign-offs won't count toward the warning."
-3. Test both.
-
 **Security rules for T1.** Never print or store tokens. Trust only
 `comment.user.login` from GitHub's API. Parse defensively. Keep using `gh` on
 computers and `GITHUB_TOKEN` in the Action.
 
 **Out of scope.** OAuth apps, hosted sign-in, signed commits.
+
+**Out of this task.** Stopping people from signing off their own pull
+requests is listed under "Optional extras".
 
 **Done when** each finished phase passes its tests and the end-to-end check,
 and `AGENTS.md`, `README.md` and `DEMO.md` describe the new behaviour.
@@ -459,7 +412,8 @@ least:
   is a minimum.)
 - What about pasted code, or edits a bot makes through shell commands?
 - Can a reviewer just click through everything? Can someone fake a name?
-  (T1.) Can the author approve their own bot's code? (T1 phase 3.)
+  (T1.) Can the author approve their own bot's code? (Yes, today; see
+  optional extra E3.)
 - Where does the data go? Is anything uploaded? Does it read my chats?
 - Why not detect AI code with a classifier?
 - Why not use git-ai? (Its background service copied all local chat
@@ -506,18 +460,7 @@ intermittent, so they are the fallbacks, in that order. Verify all of this
 against the current official documentation before relying on it:
 <https://geminicli.com/docs/hooks/reference/>.
 
-**Step 1 (first hour, unblocks the team): check the new hook location.**
-`install` now writes Claude Code's hook to `.claude/settings.local.json`.
-That follows Claude Code's documented settings scopes but has not been
-checked in a real session. In a throwaway project (`git init`, one file, one
-commit), run `node <your clone>/src/cli.mjs install .`, start a new Claude
-Code session there, ask it to create a small file and commit it, then run
-`node <your clone>/src/cli.mjs report`. Every line of the new file should be
-bot-written, and `git status` must not list `.claude/settings.local.json`.
-Tell the team the result. If the hook does not fire, tell the Technical lead
-at once; the team cannot use review-light on itself until it is fixed.
-
-**Step 2: read the documentation.** Write down, in the pull request: the
+**Step 1: read the documentation.** Write down, in the pull request: the
 project settings file (`.gemini/settings.json`) and whether a local,
 uncommitted variant exists; whether hooks must be switched on by a setting;
 the event name and matcher syntax; every field on standard input; the exact
@@ -526,13 +469,13 @@ response includes the old file content; what Gemini expects on standard
 output (nothing, or JSON); exit-code meanings; time limits; how commands run
 on Windows.
 
-**Step 3: capture one real payload, safely.** In a throwaway project, a
+**Step 2: capture one real payload, safely.** In a throwaway project, a
 temporary hook script writes to a temporary file only the tool name, the key
 names inside `tool_input` and `tool_response`, and the length of each string
 value. Never the values themselves, never the transcript. Make one edit with
 Gemini, read the file, then delete the script and the file.
 
-**Step 4: split the recorder into adapters.**
+**Step 3: split the recorder into adapters.**
 
 - `src/lib/adapters/claude-code.mjs`: `name = "claude-code"` and
   `linesWritten(hook)`, moved from `src/lib/record.mjs` with no change in
@@ -549,7 +492,7 @@ Gemini, read the file, then delete the script and the file.
   `claude-code`). If Gemini requires JSON on standard output, print exactly
   that, and only for Gemini.
 
-**Step 5: install and uninstall.**
+**Step 4: install and uninstall.**
 `install [project] [--bot claude-code|gemini-cli|all]`, defaulting to
 `claude-code` so nothing changes for existing users. For Gemini, add an
 `AfterTool` hook matching its editing tools, running
@@ -561,18 +504,18 @@ for Claude's local settings); if the team already commits that file, print a
 warning instead. `uninstall` removes our hook and deletes the file only if it
 becomes empty and we created it.
 
-**Step 6: tests.** Adapter tests with fixtures shaped like the real payload
+**Step 5: tests.** Adapter tests with fixtures shaped like the real payload
 but with made-up content; `recordFromHookInput` with `bot: "gemini-cli"`
 stores `tool: "gemini-cli"`; a commit containing lines from both bots gets a
 note whose `by` lists both; Gemini install and uninstall keep other settings
 and are safe to repeat; the hook script with `--bot gemini-cli` exits 0 and
 prints only what Gemini expects, even on garbage input.
 
-**Step 7: real check.** In a throwaway project with both bots installed, let
+**Step 6: real check.** In a throwaway project with both bots installed, let
 Gemini create and edit a file, commit, and run `report --json`. The note's
 `by` must show `gemini-cli` for exactly those lines.
 
-**Step 8: documentation.** Update `AGENTS.md` (commands, limits), the
+**Step 7: documentation.** Update `AGENTS.md` (commands, limits), the
 README's supported bots, and give the Technical lead the answer for
 `docs/QA.md`.
 
@@ -584,11 +527,11 @@ data through `src/lib/range.mjs` and `src/lib/view.mjs` into `app.js`.
 except what Gemini requires; the hook always exits 0; Windows paths and
 quoting.
 
-**Done when** steps 1 to 8 are complete, or, if Gemini's hooks prove
+**Done when** steps 1 to 7 are complete, or, if Gemini's hooks prove
 unusable, when the findings are written up and the team has agreed whether
 to try Cursor.
 
-## B2. The bug test
+## B2. The five-person bug test
 
 **Question.** Do reviewers find the planted bug more often with review-light
 than with GitHub's normal view of the pull request?
@@ -596,8 +539,8 @@ than with GitHub's normal view of the pull request?
 **Never reveal the bug** before a participant finishes. Keep `DEMO.md`,
 `AGENTS.md` and this file closed during sessions.
 
-**Participants.** At least six people at the event who are not on the team
-and can read some code; ten is better. Alternate groups: the first person
+**Participants.** Five people at the event who are not on the team and can
+read some code; more if you can find them. Alternate groups: the first person
 uses GitHub's view, the second review-light, and so on.
 
 **Setup** (needs P1):
@@ -643,7 +586,7 @@ quick flags. Then the caveats, stated plainly: a small sample, one change and
 one bug, people knew they were being tested, so this is not statistically
 significant. Give the Pitch lead the one-sentence result for the pitch.
 
-## B3. The public README
+## B3. The README
 
 Rewrite `README.md` for a developer who finds the repository on GitHub.
 Keep it under about 250 lines and check every command in it by running it.
@@ -654,8 +597,9 @@ Keep it under about 250 lines and check every command in it by running it.
 2. The problem, in three sentences.
 3. Quick start for a developer: install the recorder in a project.
 4. Quick start for a reviewer: `sync`, then `serve --sync --github`.
-5. Adding the GitHub Action: the final workflow example, including the
-   permissions from T1.
+5. Adding the GitHub Action: the final workflow example, using
+   `h1rn/review-light@main` (not `OWNER`), the job name
+   `Update review-light status`, and the permissions from T1.
 6. How it works, in five numbered steps.
 7. Privacy: what is stored, where, and what is never read or uploaded.
 8. Supported bots (after B1).
@@ -666,14 +610,27 @@ Keep it under about 250 lines and check every command in it by running it.
     lead (P5).
 13. Licence (MIT).
 
-**Done when** the Pitch lead has read it and approved it, before P7.
+**Done when** the Pitch lead has read it and approved it, before the
+repositories go public.
 
 ---
 
-# Stretch tasks
+# Optional extras
 
-Only after the core tasks are merged, and only if the team agrees.
+Not part of the agreed split, and nobody owns them. Pick one up only after
+your own tasks are merged, and only if the whole team agrees.
 
+- **E1. Run the tests on every pull request.** A workflow in `review-light`
+  that runs `node --test` on Windows and Linux with Node 20 and 22, using
+  `actions/checkout@v5` and `actions/setup-node@v5`, after setting a git user
+  name and email.
+- **E2. Use the GitHub Action on review-light's own pull requests.** A
+  workflow in `review-light` with `uses: ./` after a full-history checkout
+  (`fetch-depth: 0`), with permissions `contents: read` and
+  `statuses: write`, and the job name `Update review-light status`.
+- **E3. No self-review.** Sign-offs by the person who opened the pull request
+  do not count (an Action input `allow-self-review`, default `"false"`), and
+  the page tells that person so. Builds on T1 phase 2.
 - **S1. Edits made through shell commands.** Compare the files before and
   after a bot's shell command and record the new lines. Risky: it can credit
   the bot with lines a build tool wrote.

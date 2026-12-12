@@ -46,9 +46,14 @@ their own edits. It never reads conversations with a bot.
 
 | Role | Builds | Non-coding duty | Presents |
 |---|---|---|---|
-| Pitch lead (repository owner, GitHub `h1rn`) | P1 demo reset, P2 repository automation, P3 review page polish | P4 pitch for three speakers, P5 rules check, P6 rehearsals, P7 going public | The problem and the close |
-| Technical lead (a working developer) | T1 verified reviewer identity | T2 technical Q&A sheet, T3 backup video | How it works, technical questions |
-| Builder | B1 support for a second coding bot (Gemini CLI) | B2 the bug test, B3 public README | The live demo and the test result |
+| Pitch lead (repository owner, GitHub `h1rn`) | P1 demo reset, P2 rename the automation's green tick, P3 review page polish | P4 pitch for three speakers, P5 rules check, P6 rehearsals | The problem and the close |
+| Technical lead (a working developer) | T1 GitHub sign-in for reviewer names | T2 technical Q&A sheet, T3 backup video | How it works, technical questions |
+| Builder | B1 support for a second coding bot (Gemini CLI) | B2 the five-person bug test, B3 the README | The live demo and the test result |
+
+This is the split the team agreed; do not add work to anyone's task without
+the team agreeing. Extra ideas are in `docs/TASKS.md` under "Optional
+extras", owned by nobody. Inviting teammates and making the repositories
+public can only be done by the owner and are not part of the split.
 
 Code review rotates; nobody approves their own pull request:
 the Pitch lead reviews the Builder, the Builder reviews the Technical lead, and
@@ -297,4 +302,4 @@ Known limits:
   attributed" or "unrecorded".
 - The `.claude/settings.local.json` location for the hook follows Claude
   Code's documented settings scopes but has not yet been checked in a real
-  session (task B1 step 1).
+  session. If recording seems not to work, check this first.
