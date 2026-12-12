@@ -53,7 +53,7 @@ const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ "&": "&amp;
 const icon = d => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open a review · Light Review</title><link rel="stylesheet" href="/launch.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <main>
-<header class="top"><p class="brand"><span class="wordmark" aria-hidden="true"><span>[</span>LR<span>]</span></span><span>Light Review</span></p><p class="local"><i></i>Running on this computer</p></header>
+<header class="top"><p class="brand"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lr-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b5b3f4"/><stop offset="1" stop-color="#67e8f9"/></linearGradient></defs><rect x=".75" y=".75" width="30.5" height="30.5" rx="7" fill="#0d0d11" stroke="url(#lr-grad)" stroke-opacity=".55"/><path d="M8.5 9H6v14h2.5m15-14H26v14h-2.5" fill="none" stroke="url(#lr-grad)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 11v10h4.2m2.6 0V11h2.6a2.5 2.5 0 0 1 0 5h-2.6m1.9 0 3.1 5" fill="none" stroke="#f1f1f4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="5" r="3.4" fill="#facc15" stroke="#08080a" stroke-width="1.6"/></svg><span class="brand-text"><strong>Light Review</strong><small><b>&lt;/&gt;</b> AI code review</small></span></p><p class="local"><i></i>Running on this computer</p></header>
 <div class="hero">
 <section class="start">
 <p class="eyebrow"><span>[</span> Open a review</p>
