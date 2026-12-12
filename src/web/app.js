@@ -50,25 +50,44 @@ const saveDwell = () => sessionStorage.setItem("review-light.dwell", JSON.string
 
 // ── data ───────────────────────────────────────────────────────────────────
 
-async function load() {
+/** fetch, with a plain message when the page's server cannot be reached or answers with an error. */
+async function request(url, options) {
+  let res;
   try {
-    const res = await fetch("/api/view");
-    if (!res.ok) throw new Error((await res.json()).error ?? "Could not load.");
-    state.data = await res.json();
+    res = await fetch(url, options);
+  } catch {
+    throw new Error("Could not reach the review-light server. Check that it is still running, then try again.");
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body === null) throw new Error(body?.error ?? "That did not work.");
+  return body;
+}
+
+async function load() {
+  const files = document.getElementById("files");
+  files.replaceChildren(h("p", { class: "empty", role: "status", text: "Loading the change…" }));
+  try {
+    state.data = await request("/api/view");
+    showIdentity(state.data.identity);
     render();
   } catch (error) {
-    document.getElementById("files").replaceChildren(h("p", { class: "error", text: error.message }));
+    files.replaceChildren(
+      h(
+        "div",
+        { class: "error", role: "alert" },
+        h("p", { text: error.message }),
+        h("button", { class: "btn", type: "button", onclick: load, text: "Try again" })
+      )
+    );
   }
 }
 
 async function act(blockId, action, extra = {}) {
-  const res = await fetch("/api/review", {
+  const body = await request("/api/review", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ blockId, action, reviewer: state.reviewer, ...extra }),
   });
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error ?? "That did not work.");
   state.data.reviews[body.blockId] = body.record;
   state.data.summary = body.summary;
   renderSummary();
@@ -111,20 +130,31 @@ function renderSummary() {
         "div",
         { class: "progress" },
         h("div", { class: "bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": s.ai, "aria-valuenow": s.reviewed, "aria-label": "AI-written lines reviewed" }, fill),
-        h("div", { class: "cap", text: `${s.blocksReviewed} of ${plural(s.blocks, "AI-written block")} reviewed` })
+        h(
+          "div",
+          { class: "cap" },
+          h("span", { text: `${s.blocksReviewed} of ${plural(s.blocks, "AI-written block")} reviewed` }),
+          s.unreviewed > 0 ? h("span", { class: "keys" }, "Press ", h("kbd", { text: "n" }), " for the next unreviewed block, ", h("kbd", { text: "p" }), " for the previous one") : null
+        )
       )
     );
   }
   document.getElementById("summary").replaceChildren(...parts);
+  renderOverview();
+  updateNextButton();
 }
 
 // ── files ──────────────────────────────────────────────────────────────────
 
-function fileChips(file) {
-  const ai = file.counts.ai;
-  const unreviewed = blocksOf(file)
+/** AI-written lines in this file that sit in blocks nobody has marked as read or commented on. */
+const unreviewedLines = (file) =>
+  blocksOf(file)
     .filter(({ record }) => record.status === "unreviewed")
     .reduce((n, { block }) => n + block.lines, 0);
+
+function fileChips(file) {
+  const ai = file.counts.ai;
+  const unreviewed = unreviewedLines(file);
   const chips = [h("span", { class: "chip", text: `+${file.counts.added}` })];
   if (ai > 0) chips.push(h("span", { class: "chip", text: `${ai} AI-written` }));
   if (unreviewed > 0) chips.push(h("span", { class: "chip red", text: `${unreviewed} not reviewed` }));
@@ -154,7 +184,7 @@ function blockHead(block) {
   const row = h("div", { class: "bh" }, h("span", { class: "label", text: label }), h("span", { class: "meta", text: plural(block.lines, "line") }));
 
   if (record.ticked) {
-    row.append(h("span", { class: "meta", text: `Read by ${record.ticked.reviewer} after ${seconds(record.ticked.seconds)} on screen` }));
+    row.append(h("span", { class: "meta", text: `Read by ${nameOf(record.ticked)} after ${seconds(record.ticked.seconds)} on screen` }));
     if (record.ticked.fast) {
       row.append(h("span", { class: "chip amber", text: `Quick: under ${seconds(record.expectedSeconds)} for ${plural(block.lines, "line")}` }));
     }
@@ -173,7 +203,7 @@ function blockHead(block) {
 
   if (record.comments.length) {
     cell.append(
-      h("ul", { class: "comments" }, record.comments.map((c) => h("li", {}, h("span", { class: "by", text: `${c.reviewer}: ` }), c.text)))
+      h("ul", { class: "comments" }, record.comments.map((c) => h("li", {}, h("span", { class: "by", text: `${nameOf(c)}: ` }), c.text)))
     );
   }
   if (state.openForms.has(block.id)) {
@@ -268,10 +298,13 @@ function showHint(blockId, message) {
   hint.hidden = false;
 }
 
-/** Run an action only once a reviewer name is set, and show any error next to the block. */
+/**
+ * Run an action only once the reviewer is known (a GitHub login, or else a
+ * typed name), and show any error next to the block.
+ */
 async function guarded(block, fn) {
   const input = document.getElementById("reviewer");
-  if (!state.reviewer.trim()) {
+  if (!signedInAs && !state.reviewer.trim()) {
     input.classList.add("needed");
     input.focus();
     showHint(block.id, "Enter your name at the top first, so the sign-off has a name on it.");
@@ -291,6 +324,141 @@ function toggleForm(block) {
   else state.openForms.add(block.id);
   refreshBlock(block.id);
 }
+
+// ── changed files overview ─────────────────────────────────────────────────
+
+function renderOverview() {
+  const nav = document.getElementById("overview");
+  const files = state.data.view.files;
+  if (files.length === 0) return nav.replaceChildren();
+
+  const rows = files.map((file) => {
+    const ai = file.counts.ai;
+    const left = unreviewedLines(file);
+    const status =
+      ai === 0
+        ? h("span", { class: "chip", text: "no AI-written lines" })
+        : left > 0
+          ? h("span", { class: "chip red", text: `${left} not reviewed` })
+          : h("span", { class: "chip green", text: "all reviewed" });
+    return h(
+      "tr",
+      {},
+      h("td", {}, h("button", { class: "file-link", type: "button", onclick: () => scrollToFile(file.path), text: file.path })),
+      h("td", { class: "n", text: ai > 0 ? `${ai} AI-written` : "" }),
+      h("td", {}, status)
+    );
+  });
+  nav.replaceChildren(
+    h("h2", { text: `Changed files (${files.length})` }),
+    h(
+      "table",
+      {},
+      h("thead", { class: "visually-hidden" }, h("tr", {}, h("th", { text: "File" }), h("th", { text: "AI-written lines" }), h("th", { text: "Review" }))),
+      h("tbody", {}, rows)
+    )
+  );
+}
+
+// ── moving between unreviewed blocks ───────────────────────────────────────
+
+const SLACK_PX = 4;
+let lastJump = null; // { body, scrollY, at }: where "next" last took the reviewer
+
+const scrollBehaviour = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+const topBarHeight = () => document.querySelector(".top").offsetHeight;
+
+/** How much sticks to the top of the window above this element: the top bar, and its file's header. */
+function coveredAbove(el) {
+  const head = el.closest("article.file")?.querySelector(".file-head");
+  return topBarHeight() + (head?.offsetHeight ?? 0);
+}
+
+/** Scroll the window so `top` (a position in the page) lands just below what sticks at the top. */
+function scrollPageTo(top) {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const y = Math.max(0, Math.min(max, Math.round(top)));
+  window.scrollTo({ top: y, behavior: scrollBehaviour() });
+  return y;
+}
+
+function scrollToFile(path) {
+  const article = document.querySelector(`article.file[data-file="${CSS.escape(path)}"]`);
+  if (!article) return;
+  scrollPageTo(window.scrollY + article.getBoundingClientRect().top - topBarHeight() - 8);
+  const heading = article.querySelector(".file-head h2");
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+function scrollToBlock(body) {
+  const scrollY = scrollPageTo(window.scrollY + body.getBoundingClientRect().top - coveredAbove(body));
+  lastJump = { body, scrollY, at: Date.now() };
+  body.querySelector("tr.block-head .btn.primary")?.focus({ preventScroll: true });
+}
+
+const onScreen = (el) => {
+  const rect = el.getBoundingClientRect();
+  return rect.bottom > topBarHeight() && rect.top < window.innerHeight;
+};
+
+/**
+ * Which block the reviewer is on, as an index into `bodies`: the block holding
+ * keyboard focus, else the one "next" last went to (if the page has not been
+ * scrolled since), else the last block whose top has reached the top of the
+ * reading area. -1 means above the first block.
+ */
+function currentIndex(bodies) {
+  const focused = document.activeElement?.closest?.("tbody.block");
+  if (focused && onScreen(focused)) return bodies.indexOf(focused);
+
+  if (lastJump && bodies.includes(lastJump.body)) {
+    const stillThere = Math.abs(window.scrollY - lastJump.scrollY) <= SLACK_PX;
+    const stillScrolling = Date.now() - lastJump.at < 1000;
+    if (stillThere || stillScrolling) return bodies.indexOf(lastJump.body);
+  }
+
+  let index = -1;
+  bodies.forEach((body, i) => {
+    if (body.getBoundingClientRect().top - coveredAbove(body) <= SLACK_PX) index = i;
+  });
+  return index;
+}
+
+const isUnreviewed = (body) => state.data.reviews[body.dataset.block]?.status === "unreviewed";
+
+/** Go to the next (step 1) or previous (step -1) unreviewed block, in page order, wrapping around. */
+function goToUnreviewed(step) {
+  if (!state.data) return;
+  const bodies = [...document.querySelectorAll("tbody.block")];
+  const open = bodies.map((body, i) => ({ body, i })).filter(({ body }) => isUnreviewed(body));
+  if (open.length === 0) return;
+  const here = currentIndex(bodies);
+  const target =
+    step > 0
+      ? (open.find(({ i }) => i > here) ?? open[0])
+      : (open.findLast(({ i }) => i < here) ?? open.at(-1));
+  scrollToBlock(target.body);
+}
+
+function updateNextButton() {
+  const button = document.getElementById("next");
+  const left = Object.values(state.data.reviews).filter((r) => r.status === "unreviewed").length;
+  button.hidden = Object.keys(state.data.reviews).length === 0;
+  button.disabled = left === 0;
+  button.replaceChildren(...(left > 0 ? ["Next unreviewed", h("kbd", { text: "n" })] : ["All reviewed"]));
+}
+
+document.getElementById("next").addEventListener("click", () => goToUnreviewed(1));
+
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  if (event.target.closest?.("input, textarea, select, [contenteditable]")) return; // They are typing.
+  const key = event.key.toLowerCase();
+  if (key !== "n" && key !== "p") return;
+  event.preventDefault();
+  goToUnreviewed(key === "n" ? 1 : -1);
+});
 
 // ── time on screen ─────────────────────────────────────────────────────────
 
@@ -328,6 +496,25 @@ setInterval(() => {
 }, TICK_MS);
 
 // ── reviewer name ──────────────────────────────────────────────────────────
+//
+// When the page's server knows the reviewer's GitHub login, that login is the
+// name on every sign-off and the name box is replaced by it. The typed name is
+// only the fallback for when the GitHub command-line tool is missing.
+
+let signedInAs = null; // the GitHub login, once the server has said it
+
+function showIdentity(identity) {
+  signedInAs = identity?.login ?? null;
+  const who = document.querySelector(".who");
+  if (!signedInAs || !who) return;
+  who.title = "Your GitHub login, from the GitHub command-line tool (gh) on this computer.";
+  who.replaceChildren(h("span", { text: "Signed in as" }), h("strong", { text: `@${signedInAs}` }), " (GitHub)");
+}
+
+/** How a reviewer is shown on a block. Typed names are marked as unverified. */
+function nameOf(entry) {
+  return entry.verified === true && entry.login ? `@${entry.login}` : `${entry.reviewer} (unverified)`;
+}
 
 const reviewerInput = document.getElementById("reviewer");
 reviewerInput.value = state.reviewer;

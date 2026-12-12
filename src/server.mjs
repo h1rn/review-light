@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitDir } from "./lib/git.mjs";
+import { githubLogin } from "./lib/identity.mjs";
 import {
   applyAction, blockStatus, expectedSeconds, MAX_EXPECTED_SECONDS, ReviewError, saveReviews, SECONDS_PER_LINE,
 } from "./lib/reviews.mjs";
@@ -15,6 +16,7 @@ const STATIC = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/favicon.svg": ["favicon.svg", "image/svg+xml"],
 };
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const MAX_BODY = 64 * 1024;
@@ -22,8 +24,11 @@ const MAX_BODY = 64 * 1024;
 /**
  * The review page's server. It listens on this computer only, serves the page,
  * and keeps sign-offs in the project's own .git folder. It talks to nothing else.
+ *
+ * `identity` is { login } when the reviewer's GitHub login is known. Every
+ * sign-off then carries that login, whatever name the page sends.
  */
-export function createApp({ root, base, head, onChange }) {
+export function createApp({ root, base, head, onChange, identity = null }) {
   const gitDirPath = gitDir(root);
 
   const payload = () => {
@@ -43,6 +48,7 @@ export function createApp({ root, base, head, onChange }) {
       reviews: records,
       summary: summarize(view, reviews),
       thresholds: { secondsPerLine: SECONDS_PER_LINE, maxExpectedSeconds: MAX_EXPECTED_SECONDS },
+      identity,
     };
   };
 
@@ -51,12 +57,14 @@ export function createApp({ root, base, head, onChange }) {
     const block = view.files.flatMap((f) => f.blocks).find((b) => b.id === body?.blockId);
     if (!block) throw new ReviewError("That block is not part of this change any more. Reload the page.");
     const reviews = loadAllReviews(root);
-    const record = applyAction(reviews, block, {
-      type: body.action,
-      reviewer: body.reviewer,
-      seconds: body.seconds,
-      text: body.text,
-    });
+    // With a known GitHub login, the name the page sends is ignored.
+    const record = applyAction(
+      reviews,
+      block,
+      { type: body.action, reviewer: body.reviewer, seconds: body.seconds, text: body.text },
+      Date.now(),
+      identity
+    );
     saveReviews(gitDirPath, reviews);
     onChange?.();
     return {
@@ -109,13 +117,18 @@ export function createApp({ root, base, head, onChange }) {
   });
 }
 
-/** Start the server on this computer only. Resolves with the address to open. */
+/**
+ * Start the server on this computer only. The reviewer's GitHub login is
+ * looked up once, here. Resolves with the address to open and the identity.
+ */
 export function startServer({ root, base, head, port = 4319, onChange }) {
-  const server = createApp({ root, base, head, onChange });
+  const login = githubLogin(root);
+  const identity = login ? { login } : null;
+  const server = createApp({ root, base, head, onChange, identity });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
-      resolve({ server, url: `http://127.0.0.1:${server.address().port}/` });
+      resolve({ server, url: `http://127.0.0.1:${server.address().port}/`, identity });
     });
   });
 }
