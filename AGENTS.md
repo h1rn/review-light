@@ -205,7 +205,7 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `src/attribute-commit.mjs` | Git post-commit and post-rewrite entry point |
 | `src/push-notes.mjs` | Git pre-push entry point |
 | `src/server.mjs` | The review page's local server |
-| `src/web/index.html`, `app.js`, `style.css`, `favicon.svg` | The review page. Plain browser code, no libraries. Every text colour is at least 4.5:1 against its background in light and dark mode |
+| `src/web/index.html`, `app.js`, `style.css`, `favicon.svg`, `fonts/` | The dark review page and locally served IBM Plex Mono. Plain browser code, no libraries. Keep text contrast at 4.5:1 or higher |
 | `src/lib/git.mjs` | Running git |
 | `src/lib/lines.mjs` | Fingerprints, line ranges, "new lines only" |
 | `src/lib/record.mjs` | Turning a hook message into a recorded edit |

@@ -19,14 +19,14 @@ used twice) for reviewers to find.
 
 ## The review page
 
-- **Red** blocks are bot-written lines nobody has put their name to.
-- **Amber** blocks were marked as read by a named reviewer. If that happened
-  faster than one second per line, the block is flagged as quick.
-- **Green** blocks have a reviewer's comment.
+- **Yellow outlines** mark bot-written blocks that still need review.
+- **Green outlines** mark blocks that a named reviewer read or discussed.
+  Each block says which action was taken. A sign-off faster than one second
+  per line still shows a yellow quick flag.
 - Uncoloured added lines are not attributed to a bot. Lines with a dashed
   edge came from commits made without the recorder.
 - A sign-off is tied to the exact text of its block. If anyone changes a line
-  in it, the block turns red again.
+  in it, the block needs review again.
 - Time on screen counts only while the block is visible, the window is in
   front, and there was activity in the last 30 seconds.
 - The name on a sign-off is the reviewer's GitHub login, taken from the

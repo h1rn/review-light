@@ -17,6 +17,9 @@ const STATIC = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
   "/favicon.svg": ["favicon.svg", "image/svg+xml"],
+  "/fonts/IBMPlexMono-Regular.woff2": ["fonts/IBMPlexMono-Regular.woff2", "font/woff2"],
+  "/fonts/IBMPlexMono-Medium.woff2": ["fonts/IBMPlexMono-Medium.woff2", "font/woff2"],
+  "/fonts/IBMPlexMono-SemiBold.woff2": ["fonts/IBMPlexMono-SemiBold.woff2", "font/woff2"],
 };
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const MAX_BODY = 64 * 1024;
