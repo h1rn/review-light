@@ -120,7 +120,8 @@ It is only for building a demo from scratch.
    (`src/lib/reviews.mjs`). The name comes from their GitHub login through
    `gh` (`src/lib/identity.mjs`); if unavailable, they type an unverified
    name. Esc or scrolling the block off screen closes the bar. A "Changed
-   files" list under the progress bar jumps to each file.
+   files" list jumps to each file. On wide screens it stays beside the code;
+   on narrow screens it sits above the diff with the colour legend.
 6. **Share sign-offs.** `review-light sync` stores sign-offs in a git ref and
    pushes it (`src/lib/signoffs.mjs`). With `serve --sync` this happens
    automatically a moment after each click.

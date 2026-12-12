@@ -23,18 +23,26 @@
   </header>
 
   <main>
+    <div class="page-heading">
+      <p class="eyebrow">Code review</p>
+    </div>
     <section id="summary" aria-live="polite"></section>
+    <div class="workspace">
+    <aside class="navigator" aria-label="Review navigation">
     <nav id="overview" class="overview" aria-label="Changed files"></nav>
 
+    <h2 class="legend-title">Reading the diff</h2>
     <ul class="legend" aria-label="What the colours mean">
-      <li><span class="swatch s-unreviewed"></span>AI-written, nobody has reviewed it</li>
-      <li><span class="swatch s-read"></span>AI-written, marked as read</li>
-      <li><span class="swatch s-discussed"></span>AI-written, a person commented</li>
-      <li><span class="swatch s-na"></span>Not attributed to a bot</li>
-      <li><span class="swatch s-unrecorded"></span>Unrecorded, origin unknown</li>
+      <li><span class="swatch s-unreviewed"></span>AI · Needs review</li>
+      <li><span class="swatch s-read"></span>AI · Marked as read</li>
+      <li><span class="swatch s-discussed"></span>AI · Discussed</li>
+      <li><span class="swatch s-na"></span>Not attributed</li>
+      <li><span class="swatch s-unrecorded"></span>Origin unknown</li>
     </ul>
-
+    <p class="navigator-note">A sign-off records a review.<br>It doesn't prove understanding.</p>
+    </aside>
     <section id="files"></section>
+    </div>
   </main>
 
   <div id="actionbar" class="actionbar" role="region" aria-label="Selected block" hidden></div>
