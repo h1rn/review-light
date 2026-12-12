@@ -241,9 +241,14 @@ async function serve(base, head) {
   };
 
   try {
-    const { url } = await startServer({ root, base, head, port, onChange: flags.has("--sync") ? shareSoon : undefined });
+    const { url, identity } = await startServer({ root, base, head, port, onChange: flags.has("--sync") ? shareSoon : undefined });
     console.log(`Review page for ${path.basename(root)} (${base}..${head}): ${url}`);
     console.log("It is only reachable from this computer. Press Ctrl+C to stop it.");
+    console.log(
+      identity
+        ? `Sign-offs carry your GitHub login: @${identity.login}.`
+        : "No GitHub login found (is the GitHub command-line tool, gh, installed and signed in?). Reviewers type a name, shown as unverified."
+    );
     if (flags.has("--sync")) console.log("Sign-offs are shared through the project's remote as they are made.");
   } catch (error) {
     fail(error.code === "EADDRINUSE" ? `Port ${port} is already in use. Try --port with another number.` : error.message);
