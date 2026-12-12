@@ -218,7 +218,7 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
 | `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs`, `identity.test.mjs` | 38 tests |
-| `DEMO.md`, `README.md`, `docs/TASKS.md` | Pitch, user docs, team tasks |
+| `DEMO.md`, `README.md`, `docs/TASKS.md`, `docs/QA.md` | Pitch, user docs, team tasks, answers to technical questions |
 
 ## 8. Commands
 
