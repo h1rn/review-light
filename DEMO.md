@@ -1,16 +1,12 @@
 # 90-second demo script
 
-For a local preview on Windows, double-click `Open review-light.vbs` in the
-project folder. Paste a GitHub pull request URL and click Open review; the demo
-PR #2 is prefilled. It opens the review in your browser without a terminal.
-Opening it again reuses the running server. Double-click `Stop review-light.vbs`
-when finished; closing the browser alone leaves it running until Stop or shutdown.
-It does not start automatically at login. This preview saves locally and does not
-update GitHub. If an error dialog appears, run `Open review-light.cmd` for details.
-The launcher fetches the demo PR and its attribution notes on first use. Git,
-Node and a signed-in GitHub CLI are required. The normal command with
-`--sync --github` below is still needed for a take that shows the GitHub status
-updating.
+**Quick local preview (Windows).** Double-click `Open review-light.vbs` in the
+project folder, keep the prefilled link to demo pull request #2, and click
+Open review. Double-click `Stop review-light.vbs` when finished; closing the
+browser leaves it running. This preview saves locally and does not update
+GitHub. If an error dialog appears, run `Open review-light.cmd` to see why.
+Needs git, Node and a signed-in GitHub CLI. For the filmed take, use the
+command under "Before you go on", which also updates the status on GitHub.
 
 About 205 spoken words. Rehearse with a timer until it fits in 90 seconds
 without rushing. Two browser tabs are open before you start: the pull request
@@ -36,7 +32,8 @@ change. With review-light, X found it. Without it, Y did."
 
 1. Reset the demo so it shows 89 unreviewed lines and a yellow status.
 2. Start the review page with live sharing:
-   `node src/cli.mjs serve main add-discount-codes --repo demo/repo --sync --github`
+   `node src/cli.mjs serve origin/demo-baseline origin/demo-recording-2 --repo ../review-light-demo --sync --github`
+   (run `git fetch` and `node src/cli.mjs sync --repo ../review-light-demo` first)
 3. Open the pull request on GitHub in one tab and the review page in another.
 4. Clear the name box on the review page.
 5. Zoom the browser so the back row can read the code.

@@ -82,10 +82,8 @@ afterwards so the hook is picked up. To stop: `node src/cli.mjs uninstall .`
 ```
 git clone https://github.com/h1rn/review-light-demo.git
 cd review-light-demo
-git checkout add-discount-codes
-git checkout main
 node ../review-light/src/cli.mjs sync --repo .       # fetches the recorder's notes
-node ../review-light/src/cli.mjs serve main add-discount-codes --repo .
+node ../review-light/src/cli.mjs serve origin/demo-baseline origin/demo-recording-2 --repo .
 ```
 
 Do not run `scripts/make-demo.mjs` to get the demo. It builds a brand-new
@@ -220,7 +218,10 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `src/lib/github.mjs` | Commit status and the Action's run summary |
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
-| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs`, `identity.test.mjs` | 38 tests |
+| `Open review-light.vbs`, `Stop review-light.vbs`, `Open review-light.cmd` | Windows double-click launcher, its Stop, and a visible fallback for errors |
+| `scripts/open-pr.mjs`, `scripts/launch.css` | The launcher page: paste a GitHub pull request link, open its review |
+| `scripts/open-demo.mjs`, `scripts/demo-session.mjs` | Open the demo review page directly; coordinate Open and Stop |
+| `test/*.test.mjs` | 48 tests: recorder, page, sharing, identity, launcher, pr-launcher |
 | `DEMO.md`, `README.md`, `docs/TASKS.md`, `docs/QA.md` | Pitch, user docs, team tasks, answers to technical questions |
 
 ## 8. Commands
@@ -261,9 +262,10 @@ node src/cli.mjs sync [base head]        share notes and sign-offs (--github set
 
 - `h1rn/review-light`: this repository, private. Its Actions access is set so
   the owner's other private repositories can use the Action.
-- `h1rn/review-light-demo`: a sample shop project. Pull request #1
-  (`add-discount-codes` into `main`) has 100 added lines, 89 bot-written,
-  6 from an unrecorded commit. Its workflow
+- `h1rn/review-light-demo`: a sample shop project. The demo is pull request
+  #2 (`demo-recording-2` into `demo-baseline`): 100 added lines, 89
+  bot-written. Pull request #1 (`add-discount-codes` into `main`) was the
+  earlier version and is merged. Its workflow
   (`.github/workflows/review-light.yml`) runs this Action on every pull request.
 - The demo's bot edits were simulated by `scripts/make-demo.mjs`. The recorder
   was separately checked with one real Claude Code session: 10 of 10 lines
@@ -277,11 +279,11 @@ node src/cli.mjs sync [base head]        share notes and sign-offs (--github set
   permission on your GitHub login (`gh auth refresh -h github.com -s workflow`).
 
 **Handle the demo with care.** `sync` and `serve --sync` upload sign-offs to
-GitHub and change pull request #1's status, which the pitch relies on. When
+GitHub and change pull request #2's status, which the pitch relies on. When
 trying things, use `serve` without `--sync`. Until task P1 adds a reset
 command, reset by hand: delete `.git/review-light/reviews.json` and the
 `refs/review-light/signoffs` ref locally and on `origin`, then run
-`sync main add-discount-codes --github`.
+`sync origin/demo-baseline origin/demo-recording-2 --github`.
 
 ## 10. Rules for changing this code
 
