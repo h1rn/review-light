@@ -112,7 +112,10 @@ It is only for building a demo from scratch.
 5. **Review.** `review-light serve <base> <head>` starts a page on the
    reviewer's own computer (`src/server.mjs`, `src/web/`). Bot-written lines
    are grouped into blocks (`src/lib/view.mjs`). The reviewer types a name and
-   marks blocks as read or comments on them (`src/lib/reviews.mjs`).
+   marks blocks as read or comments on them (`src/lib/reviews.mjs`). The
+   "Next unreviewed" button in the top bar, or the `n` and `p` keys, move
+   between unreviewed blocks; a "Changed files" list under the progress bar
+   jumps to each file.
 6. **Share sign-offs.** `review-light sync` stores sign-offs in a git ref and
    pushes it (`src/lib/signoffs.mjs`). With `serve --sync` this happens
    automatically a moment after each click.
@@ -169,7 +172,7 @@ The reviewer name is kept in local storage.
 
 **Page server.** Listens on 127.0.0.1 only; refuses requests whose Host is not
 localhost; POST requires `Content-Type: application/json` and at most 64 KB;
-strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`,
+strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favicon.svg`,
 `/style.css`, `GET /api/view`, `POST /api/review` with
 `{blockId, action: "tick"|"untick"|"comment", reviewer, seconds?, text?}`.
 
@@ -182,7 +185,7 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`,
 | `src/attribute-commit.mjs` | Git post-commit and post-rewrite entry point |
 | `src/push-notes.mjs` | Git pre-push entry point |
 | `src/server.mjs` | The review page's local server |
-| `src/web/index.html`, `app.js`, `style.css` | The review page. Plain browser code, no libraries |
+| `src/web/index.html`, `app.js`, `style.css`, `favicon.svg` | The review page. Plain browser code, no libraries. Every text colour is at least 4.5:1 against its background in light and dark mode |
 | `src/lib/git.mjs` | Running git |
 | `src/lib/lines.mjs` | Fingerprints, line ranges, "new lines only" |
 | `src/lib/record.mjs` | Turning a hook message into a recorded edit |
@@ -196,7 +199,7 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`,
 | `src/lib/github.mjs` | Commit status and the Action's run summary |
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
-| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs` | 32 tests |
+| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs` | 33 tests |
 | `DEMO.md`, `README.md`, `docs/TASKS.md` | Pitch, user docs, team tasks |
 
 ## 8. Commands
