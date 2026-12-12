@@ -13,5 +13,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node "%~dp0scripts\open-demo.mjs"
+node "%~dp0scripts\open-pr.mjs"
 if errorlevel 1 pause

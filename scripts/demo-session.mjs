@@ -7,8 +7,8 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { launchDemo, openBrowser } from "./open-demo.mjs";
 
-export function sessionPipe(projectDir) {
-  const key = createHash("sha256").update(fs.realpathSync(projectDir)).digest("hex").slice(0, 24);
+export function sessionPipe(projectDir, kind = "demo") {
+  const key = createHash("sha256").update(fs.realpathSync(projectDir) + (kind === "demo" ? "" : kind)).digest("hex").slice(0, 24);
   return process.platform === "win32"
     ? `\\\\.\\pipe\\review-light-${key}`
     : path.join(os.tmpdir(), `review-light-${process.getuid()}-${key}.sock`);
@@ -36,8 +36,8 @@ export function requestSession(pipe, action) {
   });
 }
 
-export async function manageDemoSession(projectDir, action = "open", open = openBrowser) {
-  const pipe = sessionPipe(projectDir);
+export async function manageDemoSession(projectDir, action = "open", open = openBrowser, launch = launchDemo, kind = "demo") {
+  const pipe = sessionPipe(projectDir, kind);
   try {
     const existing = await requestSession(pipe, action === "stop" ? "stop" : "status");
     if (action !== "stop") await open(existing.url);
@@ -88,7 +88,7 @@ export async function manageDemoSession(projectDir, action = "open", open = open
   }
   if (process.platform !== "win32") fs.chmodSync(pipe, 0o600);
   try {
-    page = await launchDemo(projectDir, async () => {});
+    page = await launch(projectDir, async () => {});
     resolveReady(page);
     await open(page.url);
     return { url: page.url, reused: false };

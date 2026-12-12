@@ -3,7 +3,7 @@ Dim shell, files, root, command, result
 Set shell = CreateObject("WScript.Shell")
 Set files = CreateObject("Scripting.FileSystemObject")
 root = files.GetParentFolderName(WScript.ScriptFullName)
-command = "node " & Chr(34) & root & "\scripts\open-demo.mjs" & Chr(34)
+command = "node " & Chr(34) & root & "\scripts\open-pr.mjs" & Chr(34)
 On Error Resume Next
 result = shell.Run(command, 0, True)
 If Err.Number <> 0 Then

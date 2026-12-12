@@ -1,17 +1,16 @@
 # 90-second demo script
 
 For a local preview on Windows, double-click `Open review-light.vbs` in the
-project folder. It opens the existing demo in your browser without a terminal.
+project folder. Paste a GitHub pull request URL and click Open review; the demo
+PR #2 is prefilled. It opens the review in your browser without a terminal.
 Opening it again reuses the running server. Double-click `Stop review-light.vbs`
 when finished; closing the browser alone leaves it running until Stop or shutdown.
 It does not start automatically at login. This preview saves locally and does not
 update GitHub. If an error dialog appears, run `Open review-light.cmd` for details.
-The demo clone must already exist in `demo/repo` or beside this project as
-`review-light-demo`. The normal command with `--sync --github` below is still
-needed for a take that shows the GitHub status updating.
-After cloning the demo for the first time, run
-`node src/cli.mjs sync --repo ../review-light-demo` from this project's folder
-to fetch the recorder's attribution notes (use `demo/repo` if nested there).
+The launcher fetches the demo PR and its attribution notes on first use. Git,
+Node and a signed-in GitHub CLI are required. The normal command with
+`--sync --github` below is still needed for a take that shows the GitHub status
+updating.
 
 About 205 spoken words. Rehearse with a timer until it fits in 90 seconds
 without rushing. Two browser tabs are open before you start: the pull request
