@@ -17,6 +17,10 @@ import { startServer } from "../src/server.mjs";
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
 
+// The page asks GitHub who the reviewer is. Tests must never do that, so they
+// say "not signed in" unless a test sets a login itself.
+process.env.REVIEW_LIGHT_LOGIN = "";
+
 const tempDirs = [];
 const servers = [];
 after(() => {
@@ -144,6 +148,31 @@ test("a comment marks the block as discussed and needs a name and text", () => {
   assert.equal(blockStatus(record), "discussed");
 });
 
+test("with a GitHub login, sign-offs carry the login and say they are verified", () => {
+  const block = { id: "b1", file: "a.py", lines: 5 };
+  const identity = { login: "ada-gh" };
+
+  const signedIn = { v: 1, blocks: {} };
+  // The typed name is ignored, and is not even needed, once the login is known.
+  const tick = applyAction(signedIn, block, { type: "tick", reviewer: "Mallory", seconds: 30 }, Date.now(), identity);
+  assert.equal(tick.ticked.reviewer, "ada-gh");
+  assert.equal(tick.ticked.login, "ada-gh");
+  assert.equal(tick.ticked.verified, true);
+  const comment = applyAction(signedIn, block, { type: "comment", text: "Looks fine" }, Date.now(), identity);
+  assert.deepEqual(
+    { reviewer: comment.comments[0].reviewer, login: comment.comments[0].login, verified: comment.comments[0].verified },
+    { reviewer: "ada-gh", login: "ada-gh", verified: true }
+  );
+
+  const typed = { v: 1, blocks: {} };
+  const typedTick = applyAction(typed, block, { type: "tick", reviewer: "Ada", seconds: 30 });
+  assert.equal(typedTick.ticked.reviewer, "Ada");
+  assert.equal(typedTick.ticked.verified, false);
+  assert.equal("login" in typedTick.ticked, false, "a typed name never claims a login");
+  const typedComment = applyAction(typed, block, { type: "comment", reviewer: "Ada", text: "Hmm" }, Date.now(), null);
+  assert.equal(typedComment.comments[0].verified, false);
+});
+
 test("the warning moves from warn to caution to ok", () => {
   const repo = projectWithBranch();
   const view = buildView(repo.dir, "main", "feature");
@@ -211,6 +240,7 @@ test("the server serves the page and its data, and saves sign-offs", async () =>
 
   const data = await (await fetch(url + "api/view")).json();
   assert.equal(data.summary.level, "warn");
+  assert.equal(data.identity, null, "no GitHub login, so the reviewer types a name");
   const [block] = data.view.files.flatMap((f) => f.blocks);
   assert.equal(data.reviews[block.id].status, "unreviewed");
 
@@ -219,6 +249,7 @@ test("the server serves the page and its data, and saves sign-offs", async () =>
 
   const ticked = await (await post({ blockId: block.id, action: "tick", reviewer: "Ada", seconds: 50 })).json();
   assert.equal(ticked.record.status, "read");
+  assert.equal(ticked.record.ticked.verified, false);
   assert.equal(ticked.summary.level, "ok");
 
   // Saved on disk, so it is still there on the next load.
@@ -227,6 +258,38 @@ test("the server serves the page and its data, and saves sign-offs", async () =>
 
   assert.equal((await post({ blockId: "missing", action: "tick", reviewer: "Ada" })).status, 400);
   assert.equal((await post({ blockId: block.id, action: "tick", reviewer: "" })).status, 400);
+});
+
+test("with a GitHub login, the server uses it and ignores the name the page sends", async () => {
+  const repo = projectWithBranch();
+  process.env.REVIEW_LIGHT_LOGIN = "ada-gh";
+  let url;
+  try {
+    url = await serverFor(repo); // The login is looked up once, when the server starts.
+  } finally {
+    process.env.REVIEW_LIGHT_LOGIN = "";
+  }
+
+  const data = await (await fetch(url + "api/view")).json();
+  assert.deepEqual(data.identity, { login: "ada-gh" });
+  const [block] = data.view.files.flatMap((f) => f.blocks);
+
+  const post = (body) =>
+    fetch(url + "api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await post({ blockId: block.id, action: "tick", reviewer: "Mallory", seconds: 50 });
+  assert.equal(res.status, 200);
+  const { record } = await res.json();
+  assert.deepEqual(
+    { reviewer: record.ticked.reviewer, login: record.ticked.login, verified: record.ticked.verified },
+    { reviewer: "ada-gh", login: "ada-gh", verified: true }
+  );
+  // No typed name is needed at all.
+  assert.equal((await post({ blockId: block.id, action: "comment", reviewer: "", text: "Checked the maths" })).status, 200);
+
+  const saved = loadReviews(gitDir(repo.dir)).blocks[block.id];
+  assert.equal(saved.ticked.login, "ada-gh");
+  assert.equal(saved.comments[0].login, "ada-gh");
+  assert.ok(!JSON.stringify(saved).includes("Mallory"), "the name the page sent is not stored");
 });
 
 test("the server serves the page's lamp icon", async () => {

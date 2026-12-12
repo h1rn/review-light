@@ -111,8 +111,11 @@ It is only for building a demo from scratch.
    `unrecorded` (its commit has no note).
 5. **Review.** `review-light serve <base> <head>` starts a page on the
    reviewer's own computer (`src/server.mjs`, `src/web/`). Bot-written lines
-   are grouped into blocks (`src/lib/view.mjs`). The reviewer types a name and
-   marks blocks as read or comments on them (`src/lib/reviews.mjs`). The
+   are grouped into blocks (`src/lib/view.mjs`). The reviewer marks blocks as
+   read or comments on them (`src/lib/reviews.mjs`). The name on a sign-off is
+   the reviewer's GitHub login, asked once from `gh` when the page starts
+   (`src/lib/identity.mjs`); if `gh` is missing or not signed in, the reviewer
+   types a name, which is recorded and shown as unverified. The
    "Next unreviewed" button in the top bar, or the `n` and `p` keys, move
    between unreviewed blocks; a "Changed files" list under the progress bar
    jumps to each file.
@@ -153,9 +156,21 @@ changes, the id changes and earlier sign-offs no longer apply.
 **Sign-offs** (`.git/review-light/reviews.json` locally, and
 `signoffs.json` inside the commit at `refs/review-light/signoffs` when
 shared):
-`{"v":1,"blocks":{"<blockId>":{"ticked":{"reviewer":"<name>","at":<ms>,"seconds":<n>,"fast":<bool>}|null,"tickChanged":<ms>,"comments":[{"reviewer":"<name>","at":<ms>,"text":"<text>"}],"lines":<n>,"file":"<path>"}}}`.
+`{"v":1,"blocks":{"<blockId>":{"ticked":{"reviewer":"<name>","login":"<GitHub login>","verified":<bool>,"at":<ms>,"seconds":<n>,"fast":<bool>}|null,"tickChanged":<ms>,"comments":[{"reviewer":"<name>","login":"<GitHub login>","verified":<bool>,"at":<ms>,"text":"<text>"}],"lines":<n>,"file":"<path>"}}}`.
 When two computers merge, the newer tick or undo wins and comments from both
 are kept.
+
+**Reviewer identity** (`src/lib/identity.mjs`). `gh api user --jq .login`,
+run once per process with a 10-second limit; anything that is not a plain
+login (letters, digits, hyphens, at most 39 characters) counts as no login.
+With a login, `reviewer` and `login` are both the login and `verified` is
+`true`; the name the page sends is ignored. Without one, `reviewer` is the
+typed name, there is no `login`, and `verified` is `false`. Records made
+before this change have no `verified` field and are shown as unverified.
+`verified` means "the name came from the GitHub login on the reviewer's
+computer", not that GitHub vouches for the sign-off (that is T1 phase 2).
+The environment variable `REVIEW_LIGHT_LOGIN` replaces the `gh` lookup (empty
+means no login). It exists for tests only and must never be set outside them.
 
 **Statuses.** A block is `unreviewed`, `read` (ticked) or `discussed` (has a
 comment). A tick is `fast` when its seconds on screen are below
@@ -173,8 +188,10 @@ The reviewer name is kept in local storage.
 **Page server.** Listens on 127.0.0.1 only; refuses requests whose Host is not
 localhost; POST requires `Content-Type: application/json` and at most 64 KB;
 strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favicon.svg`,
-`/style.css`, `GET /api/view`, `POST /api/review` with
-`{blockId, action: "tick"|"untick"|"comment", reviewer, seconds?, text?}`.
+`/style.css`, `GET /api/view` (includes `identity: {login}` or
+`identity: null`), `POST /api/review` with
+`{blockId, action: "tick"|"untick"|"comment", reviewer, seconds?, text?}`;
+`reviewer` is ignored when a login is known.
 
 ## 7. File map
 
@@ -194,12 +211,13 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `src/lib/range.mjs` | The pull-request view across commits |
 | `src/lib/view.mjs` | Diff hunks and blocks for the page |
 | `src/lib/reviews.mjs` | Ticks, comments, the quick flag |
+| `src/lib/identity.mjs` | The reviewer's GitHub login, from `gh` |
 | `src/lib/signoffs.mjs` | Merging and sharing sign-offs and notes through git refs |
 | `src/lib/summary.mjs` | Headline numbers and warning text |
 | `src/lib/github.mjs` | Commit status and the Action's run summary |
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
-| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs` | 33 tests |
+| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs`, `identity.test.mjs` | 38 tests |
 | `DEMO.md`, `README.md`, `docs/TASKS.md` | Pitch, user docs, team tasks |
 
 ## 8. Commands
@@ -265,7 +283,8 @@ command, reset by hand: delete `.git/review-light/reviews.json` and the
   `path.join`, normalise to forward slashes for repo paths, handle `\r\n`.
 - **Every behaviour change needs a test.** Tests build throwaway git projects
   in the temp folder, clean up after themselves, never contact GitHub
-  (`REVIEW_LIGHT_STATUS=off`), and must pass on Windows. Run `node --test`
+  (`REVIEW_LIGHT_STATUS=off`, and `REVIEW_LIGHT_LOGIN` set before any review
+  page server starts), and must pass on Windows. Run `node --test`
   before every pull request.
 - **Say limits plainly** in code comments, docs and the pitch.
 
@@ -296,9 +315,11 @@ page, sharing through git refs, the GitHub status and the Action.
 Known limits:
 - One bot only (Claude Code). Task B1 adds Gemini CLI.
 - Edits a bot makes by running shell commands are not recorded.
-- The reviewer's name is typed, not verified. Task T1 fixes this.
-- Anyone who can push to the project can push sign-offs; they are a record,
-  not a security control (until T1).
+- The name on a sign-off comes from the GitHub login on the reviewer's own
+  computer (T1 phase 1), or is typed and marked unverified when `gh` is
+  missing. GitHub does not yet vouch for it: T1 phase 2 does that.
+- Anyone who can push to the project can push sign-offs, with any name in
+  them; they are a record, not a security control (until T1 phase 2).
 - The review page runs on each reviewer's computer; it is not hosted.
 - Merge commits are skipped; squash merges on GitHub lose the notes.
 - Code pasted in by hand, or written by a bot without the recorder, is "not

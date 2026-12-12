@@ -29,6 +29,10 @@ used twice) for reviewers to find.
   in it, the block turns red again.
 - Time on screen counts only while the block is visible, the window is in
   front, and there was activity in the last 30 seconds.
+- The name on a sign-off is the reviewer's GitHub login, taken from the
+  GitHub command-line tool (`gh`) on their computer. Without `gh`, or when it
+  is not signed in, the reviewer types a name and it is shown as
+  "(unverified)".
 - The page runs on this computer only. Sign-offs are saved in the project's
   `.git/review-light/reviews.json`.
 
@@ -135,8 +139,10 @@ No dependencies. Needs Node 20+ and git.
 - **Merge commits are skipped.**
 - **The review page is not hosted.** Each reviewer runs it on their own
   computer. A hosted page is a possible later step.
-- **The reviewer's name is typed, not verified.** Anyone can type any name
-  until sign-in through GitHub is added.
+- **GitHub does not yet vouch for the name on a sign-off.** The name comes
+  from the GitHub login on the reviewer's own computer, or is typed when `gh`
+  is missing. Someone who edits the saved or shared sign-offs by hand can
+  still put any name on them.
 - **Anyone who can push to the project can push sign-offs.** They are a
   record, not a security control.
 - **A tick is not proof of reading.** Time on screen shows a window was open
