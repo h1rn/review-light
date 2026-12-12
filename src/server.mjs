@@ -17,6 +17,9 @@ const STATIC = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
   "/favicon.svg": ["favicon.svg", "image/svg+xml"],
+  "/fonts/IBMPlexMono-Regular.woff2": ["fonts/IBMPlexMono-Regular.woff2", "font/woff2"],
+  "/fonts/IBMPlexMono-Medium.woff2": ["fonts/IBMPlexMono-Medium.woff2", "font/woff2"],
+  "/fonts/IBMPlexMono-SemiBold.woff2": ["fonts/IBMPlexMono-SemiBold.woff2", "font/woff2"],
 };
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const MAX_BODY = 64 * 1024;
@@ -28,7 +31,7 @@ const MAX_BODY = 64 * 1024;
  * `identity` is { login } when the reviewer's GitHub login is known. Every
  * sign-off then carries that login, whatever name the page sends.
  */
-export function createApp({ root, base, head, onChange, identity = null }) {
+export function createApp({ root, base, head, displayRange, onChange, identity = null }) {
   const gitDirPath = gitDir(root);
 
   const payload = () => {
@@ -43,7 +46,7 @@ export function createApp({ root, base, head, onChange, identity = null }) {
     }
     return {
       project: path.basename(root),
-      range: { base, head },
+      range: displayRange ?? { base, head },
       view,
       reviews: records,
       summary: summarize(view, reviews),
@@ -121,10 +124,10 @@ export function createApp({ root, base, head, onChange, identity = null }) {
  * Start the server on this computer only. The reviewer's GitHub login is
  * looked up once, here. Resolves with the address to open and the identity.
  */
-export function startServer({ root, base, head, port = 4319, onChange }) {
+export function startServer({ root, base, head, displayRange, port = 4319, onChange }) {
   const login = githubLogin(root);
   const identity = login ? { login } : null;
-  const server = createApp({ root, base, head, onChange, identity });
+  const server = createApp({ root, base, head, displayRange, onChange, identity });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {

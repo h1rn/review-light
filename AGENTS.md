@@ -111,14 +111,17 @@ It is only for building a demo from scratch.
    `unrecorded` (its commit has no note).
 5. **Review.** `review-light serve <base> <head>` starts a page on the
    reviewer's own computer (`src/server.mjs`, `src/web/`). Bot-written lines
-   are grouped into blocks (`src/lib/view.mjs`). The reviewer marks blocks as
-   read or comments on them (`src/lib/reviews.mjs`). The name on a sign-off is
-   the reviewer's GitHub login, asked once from `gh` when the page starts
-   (`src/lib/identity.mjs`); if `gh` is missing or not signed in, the reviewer
-   types a name, which is recorded and shown as unverified. The
-   "Next unreviewed" button in the top bar, or the `n` and `p` keys, move
-   between unreviewed blocks; a "Changed files" list under the progress bar
-   jumps to each file.
+   are grouped into blocks (`src/lib/view.mjs`). Each file reads as one
+   piece of code: blocks are highlighted, with a small status tag at the end of
+   their first line, and nothing is inserted between lines except comments.
+   Clicking a block, or the "Next unreviewed" button and the `n`/`p` keys,
+   selects it and opens a bar fixed to the bottom of the window. There the
+   reviewer marks it as read (Enter does this after `n`) or comments on it
+   (`src/lib/reviews.mjs`). The name comes from their GitHub login through
+   `gh` (`src/lib/identity.mjs`); if unavailable, they type an unverified
+   name. Esc or scrolling the block off screen closes the bar. A "Changed
+   files" list jumps to each file. On wide screens it stays beside the code;
+   on narrow screens it sits above the diff with the colour legend.
 6. **Share sign-offs.** `review-light sync` stores sign-offs in a git ref and
    pushes it (`src/lib/signoffs.mjs`). With `serve --sync` this happens
    automatically a moment after each click.
@@ -202,7 +205,7 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `src/attribute-commit.mjs` | Git post-commit and post-rewrite entry point |
 | `src/push-notes.mjs` | Git pre-push entry point |
 | `src/server.mjs` | The review page's local server |
-| `src/web/index.html`, `app.js`, `style.css`, `favicon.svg` | The review page. Plain browser code, no libraries. Every text colour is at least 4.5:1 against its background in light and dark mode |
+| `src/web/index.html`, `app.js`, `style.css`, `favicon.svg`, `fonts/` | The dark review page and locally served IBM Plex Mono. Plain browser code, no libraries. Keep text contrast at 4.5:1 or higher |
 | `src/lib/git.mjs` | Running git |
 | `src/lib/lines.mjs` | Fingerprints, line ranges, "new lines only" |
 | `src/lib/record.mjs` | Turning a hook message into a recorded edit |
@@ -221,6 +224,25 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `DEMO.md`, `README.md`, `docs/TASKS.md`, `docs/QA.md` | Pitch, user docs, team tasks, answers to technical questions |
 
 ## 8. Commands
+
+On Windows, double-click `Open review-light.vbs` to open the local PR launcher
+quietly in the browser. Paste a GitHub PR URL (demo PR #2 is prefilled). The
+launcher uses `gh` to read PR metadata, caches a clone under `.review-light-cache`,
+fetches the PR commits, attribution notes and shared sign-offs, and opens the
+review page locally. New review actions stay local until explicitly synced.
+`Stop review-light.vbs` stops the launcher and its review pages. No service or
+login task is installed. Tests are in `test/pr-launcher.test.mjs`.
+
+For a direct demo page, `scripts/open-demo.mjs` finds `demo/repo` or the sibling
+`review-light-demo` clone and prefers the recording branches
+`origin/demo-baseline` / `origin/demo-recording-2`. It uses a free local port
+and does not fetch, upload sign-offs, or update GitHub. Its quiet session is
+separate from the PR launcher. Both are explicitly started local processes.
+They stay running after closing the browser, until Stop or shutdown.
+`scripts/demo-session.mjs`
+coordinates Open and Stop over a local named pipe, without killing PIDs or
+adding a web shutdown endpoint. Errors show a dialog; `Open review-light.cmd`
+is the visible troubleshooting fallback. Tests are in `test/launcher.test.mjs`.
 
 ```
 node src/cli.mjs install [project]       switch recording on in one project

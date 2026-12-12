@@ -209,8 +209,8 @@ test("a change with no bot code says so", () => {
 
 // ── the server ─────────────────────────────────────────────────────────────
 
-async function serverFor(repo) {
-  const { server, url } = await startServer({ root: repo.dir, base: "main", head: "feature", port: 0 });
+async function serverFor(repo, displayRange) {
+  const { server, url } = await startServer({ root: repo.dir, base: "main", head: "feature", displayRange, port: 0 });
   servers.push(server);
   return url;
 }
@@ -228,7 +228,7 @@ const rawRequest = (url, { method = "GET", headers = {}, body } = {}) =>
 
 test("the server serves the page and its data, and saves sign-offs", async () => {
   const repo = projectWithBranch();
-  const url = await serverFor(repo);
+  const url = await serverFor(repo, { base: "main", head: "PR #2" });
 
   const page = await fetch(url);
   assert.equal(page.status, 200);
@@ -239,6 +239,7 @@ test("the server serves the page and its data, and saves sign-offs", async () =>
   assert.equal((await fetch(url + "nope")).status, 404);
 
   const data = await (await fetch(url + "api/view")).json();
+  assert.deepEqual(data.range, { base: "main", head: "PR #2" });
   assert.equal(data.summary.level, "warn");
   assert.equal(data.identity, null, "no GitHub login, so the reviewer types a name");
   const [block] = data.view.files.flatMap((f) => f.blocks);

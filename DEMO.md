@@ -1,5 +1,17 @@
 # 90-second demo script
 
+For a local preview on Windows, double-click `Open review-light.vbs` in the
+project folder. Paste a GitHub pull request URL and click Open review; the demo
+PR #2 is prefilled. It opens the review in your browser without a terminal.
+Opening it again reuses the running server. Double-click `Stop review-light.vbs`
+when finished; closing the browser alone leaves it running until Stop or shutdown.
+It does not start automatically at login. This preview saves locally and does not
+update GitHub. If an error dialog appears, run `Open review-light.cmd` for details.
+The launcher fetches the demo PR and its attribution notes on first use. Git,
+Node and a signed-in GitHub CLI are required. The normal command with
+`--sync --github` below is still needed for a take that shows the GitHub status
+updating.
+
 About 205 spoken words. Rehearse with a timer until it fits in 90 seconds
 without rushing. Two browser tabs are open before you start: the pull request
 on GitHub, and the review page.
@@ -10,9 +22,9 @@ on GitHub, and the review page.
 |---|---|---|
 | 0:00 | "A coding bot wrote this change for me. A hundred lines. It's saved under my name, so the project's history says I wrote it. And when someone approves it, the history will say it was reviewed. Often neither is true." | GitHub tab, pull request visible. Don't click yet. |
 | 0:15 | "This is review-light. It's a warning light. Right here on GitHub it says: 89 AI-written lines have not been reviewed." | Point at the yellow review-light status. |
-| 0:25 | "This is the review page. Red means a bot wrote it and nobody has put their name to it. Watch what happens if I approve forty lines without reading them." | Switch to the review page. Type your name. Scroll to `shop/discounts.py`, press **Mark as read** on the 40-line block straight away. |
+| 0:25 | "This is the review page. Red means a bot wrote it and nobody has put their name to it. Watch what happens if I approve forty lines without reading them." | Switch to the review page. Type your name. Scroll to `shop/discounts.py`, click the 40-line block and press **Mark as read** in the bar at the bottom straight away. |
 | 0:40 | "It lets me. But it records my name, three seconds, forty lines." | Point at the amber block and the "Quick" flag. |
-| 0:45 | "This red block has a real bug. A discount code that should work once works twice. A reviewer who is pointed at it can catch it. I leave a comment, and the block turns green." | Scroll to the next block (lines 41 to 53). Point at `if used > discount.max_uses`. Press **Comment**, type "Should be >=, a single-use code works twice", press **Save**. |
+| 0:45 | "This red block has a real bug. A discount code that should work once works twice. A reviewer who is pointed at it can catch it. I leave a comment, and the block turns green." | Click the next block (lines 41 to 53). Point at `if used > discount.max_uses`. Press **Comment** in the bar, type "Should be >=, a single-use code works twice", press **Save**. |
 | 1:05 | "Back on GitHub, the warning has already updated. No server did that. The record travels inside the project itself, and the tool never reads anyone's conversations with the bot." | Switch to the GitHub tab and refresh. The message now shows a smaller number. |
 | 1:20 | "It can't prove someone read the code. It makes skipped review visible, with a name on it. One bot today, and it's open source." | Stop clicking. Look at the judges. |
 
