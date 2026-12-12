@@ -170,6 +170,8 @@ cannot quietly submit sign-offs, and it loads nothing from the internet
 We tried it and rejected it: its background service copied all local AI chat
 transcripts into an upload queue by default. review-light has no background
 service and never opens transcripts.
+[This is what the owner found when trying git-ai before the event. git-ai is
+changing quickly, so say "when we tried it", not "it does".]
 
 ## Compared with other tools
 
@@ -179,14 +181,22 @@ and says nothing about which lines a bot wrote. review-light works per block of
 bot-written lines, puts a name and a time on each sign-off, and shows the
 result to everyone on the pull request.
 
-**28. How is it different from git-ai, Cursor Blame, GitClear, Lineage Lens,
+**28. How is it different from git-ai, Cursor Blame, GitClear, LineageLens,
 or "rubber-stamp" metrics in tools like Waydev?**
-Tools like these show who or what wrote the code, or measure review habits
-across a team after the fact. review-light tracks, during the review, which
-AI-written blocks a named person signed off, and warns on the pull request
-until every block has a name on it.
-[Check each product's current features before the event. This answer has not
-been checked against them, and judges may know them well.]
+Recording which lines an AI wrote is not new: git-ai does it the same way we
+do (agents report their edits, stored as git notes), Cursor Blame shows it
+inside Cursor, and GitClear and LineageLens report on it for teams. What
+review-light adds is the review step: a named GitHub account signs off each
+block of AI-written code during the review, and the pull request stays yellow
+until every block has one. Waydev's "rubber-stamped" metric counts approvals
+without comments after the fact, without knowing which lines an AI wrote, and
+LineageLens tracks a review status too but captures prompts and runs as a
+self-hosted service, while review-light never reads chats and has no server.
+[Checked on 12 December 2026 from public pages, not by using the products:
+git-ai's README, Cursor's docs, GitClear's site, LineageLens' homepage and its
+author's posts, Waydev's docs. git-ai's founders joined OpenAI's Codex team in
+2026. LineageLens is the closest to our idea: never claim nobody else tracks
+review of AI code.]
 
 ## The project
 
