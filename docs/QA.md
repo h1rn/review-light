@@ -2,8 +2,8 @@
 
 For the judges' questions after the pitch. Each answer is at most three
 sentences and was checked against the code on 12 December 2026 (`main` at
-`84ff8e0`, plus pull request #1 for question 11). File names say where to look
-if someone asks for proof.
+`84ff8e0`, plus pull requests #1 and #2 for questions 11, 16, 22 and 30). File
+names say where to look if someone asks for proof.
 
 ★ marks the eight questions judges are most likely to ask. Learn those first.
 
@@ -74,14 +74,14 @@ in the last 30 seconds (`src/web/app.js`). That shows a window was open and in
 use, not that anyone understood the code.
 
 **11. ★ Can someone fake a reviewer's name?**
-The name comes from the reviewer's GitHub login, read from the GitHub
-command-line tool on their computer, and a typed name is marked
-"(unverified)". GitHub does not vouch for the name yet: anyone who can push to
-the project can still edit shared sign-offs by hand. The next step makes the
-warning count only sign-offs posted as comments from reviewers' own GitHub
-accounts.
-[Before using this answer, check that pull request #1 (T1 phase 1) is merged.
-Update it if T1 phase 2 lands.]
+Not on GitHub: the warning there counts only sign-offs posted as comments from
+reviewers' own GitHub accounts, and GitHub guarantees who posted a comment
+(`src/lib/prcomments.mjs`). On the review page, the name comes from the
+reviewer's GitHub login and typed names are marked "(unverified)". Someone
+with push access could still edit the page's shared record by hand, but that
+no longer changes the warning on GitHub.
+[True once pull requests #1 and #2 are merged. Until then: names are typed and
+anyone can type any name.]
 
 **12. Can the author approve their own bot's code?**
 Yes, today. Ignoring sign-offs by the pull request's author is an optional
@@ -106,8 +106,9 @@ change, split every 40 lines.
 
 **16. ★ Does it block merging?**
 No. The status on the pull request is yellow while AI-written lines are
-unreviewed and green once every block has a name on it. A team that wants a
-lock can run it with `--strict`, which turns the warning into a failure.
+unreviewed and green once every block has been marked as read by someone's
+GitHub account. A team that wants a lock can run it with `--strict`, which
+turns the warning into a failure.
 
 **17. What does the GitHub Action do?**
 On every pull request it fetches the notes and sign-offs, works out the
@@ -144,8 +145,9 @@ the warning on the pull request and the Action are GitHub-only.
 **22. ★ Where does the data go? Is anything uploaded?**
 Fingerprints stay in the project's own `.git` folder on the developer's
 computer and are never committed (`src/lib/store.mjs`). The notes (file names
-and line numbers, no code) and the sign-offs travel inside the project through ordinary git
-push and fetch, to wherever the project already lives. There is no
+and line numbers, no code) and the sign-offs travel inside the project through
+ordinary git push and fetch, and each reviewer's sign-offs also appear as one
+comment on the pull request (block ids and numbers, no code). There is no
 review-light server.
 
 **23. ★ Does it read my chats with the bot?**
@@ -193,6 +195,6 @@ been checked against them, and judges may know them well.]
 `git log` has the date of every change.]
 
 **30. What would you build next? Could this be a business?**
-Next: GitHub vouching for every sign-off, more coding bots, and recording edits
-made through shell commands. It stays a free, open tool; a paid hosted view for
-teams could come later.
+Next: more coding bots, recording edits made through shell commands, and
+keeping the record through squash merges. It stays a free, open tool; a paid
+hosted view for teams could come later.
