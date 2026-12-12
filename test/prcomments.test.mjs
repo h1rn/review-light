@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { attributeCommit, writeNote } from "../src/lib/attribute.mjs";
 import { gitDir } from "../src/lib/git.mjs";
 import {
-  fetchAllComments, findPullRequest, formatComment, MARKER, MAX_MARKER_BYTES, nextLink, ownSignoffs, parseComment,
+  deleteSignoffComments, fetchAllComments, findPullRequest, formatComment, MARKER, MAX_MARKER_BYTES, nextLink, ownSignoffs, parseComment,
   postSignoffComment, signoffsFromComments, VERIFIED_NOTE,
 } from "../src/lib/prcomments.mjs";
 import { recordFromHookInput } from "../src/lib/record.mjs";
@@ -261,4 +261,25 @@ test("a reviewer's comment holds only their own GitHub ticks, and updates in pla
   assert.deepEqual(findPullRequest(repo.dir, "origin/add-discount-codes", prRun), { number: 12, author: "h1rn" });
   assert.deepEqual(prs[0], ["pr", "list", "--head", "add-discount-codes", "--state", "open", "--json", "number,author"]);
   assert.equal(findPullRequest(repo.dir, "nothing-here", () => "[]"), null);
+});
+
+test("the demo reset deletes every sign-off comment and nothing else", () => {
+  const calls = [];
+  const run = (root, args) => {
+    calls.push(args);
+    if (args.includes("--paginate")) {
+      return JSON.stringify([
+        [comment("ada-gh", `${MARKER}\n{}\n-->`, { id: 11 }), comment("grace", "Nice work, merging soon", { id: 12 })],
+        [comment("grace", `old text\n${MARKER}\n{"v":1}\n-->`, { id: 13 }), { id: "x", user: {}, body: MARKER }],
+      ]);
+    }
+    return "";
+  };
+  assert.equal(deleteSignoffComments(process.cwd(), 1, run), 2);
+  const deletes = calls.filter((a) => a.includes("DELETE"));
+  assert.deepEqual(deletes, [
+    ["api", "-X", "DELETE", "repos/{owner}/{repo}/issues/comments/11"],
+    ["api", "-X", "DELETE", "repos/{owner}/{repo}/issues/comments/13"],
+  ]);
+  assert.throws(() => deleteSignoffComments(process.cwd(), 0, run), /Unknown pull request/);
 });

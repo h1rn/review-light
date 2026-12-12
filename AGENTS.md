@@ -221,6 +221,10 @@ own GitHub accounts are counted."
 - `REVIEW_LIGHT_COMMENTS_FILE` (a JSON file of comments) replaces the API in
   `check`, for tests only. `REVIEW_LIGHT_STATUS=off` also stops comments being
   posted.
+- For the demo reset, `deleteSignoffComments(root, prNumber)` deletes every
+  comment holding the marker. It is ready for `scripts/reset-demo.mjs` (P1)
+  to call once that script exists; the owner's login can delete anyone's
+  comment.
 
 **Page server.** Listens on 127.0.0.1 only; refuses requests whose Host is not
 localhost; POST requires `Content-Type: application/json` and at most 64 KB;
@@ -255,7 +259,7 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`,
 | `src/lib/github.mjs` | Commit status and the Action's run summary |
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
-| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs`, `identity.test.mjs`, `prcomments.test.mjs` | 43 tests |
+| `test/recorder.test.mjs`, `page.test.mjs`, `sharing.test.mjs`, `identity.test.mjs`, `prcomments.test.mjs` | 44 tests |
 | `DEMO.md`, `README.md`, `docs/TASKS.md` | Pitch, user docs, team tasks |
 
 ## 8. Commands

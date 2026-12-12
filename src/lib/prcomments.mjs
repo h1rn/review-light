@@ -194,6 +194,23 @@ export function listComments(root, number, run = runGh) {
 }
 
 /**
+ * For the demo reset (scripts/reset-demo.mjs, task P1): delete every comment
+ * on the pull request that holds a sign-off marker, whoever posted it. Only a
+ * login that may delete other people's comments, such as the repository
+ * owner's, can remove them all. Returns how many were deleted.
+ */
+export function deleteSignoffComments(root, number, run = runGh) {
+  if (!Number.isInteger(number) || number <= 0) throw new Error("Unknown pull request number.");
+  let deleted = 0;
+  for (const c of listComments(root, number, run)) {
+    if (!Number.isInteger(c?.id) || typeof c.body !== "string" || !c.body.includes(MARKER)) continue;
+    run(root, ["api", "-X", "DELETE", `repos/{owner}/{repo}/issues/comments/${c.id}`]);
+    deleted++;
+  }
+  return deleted;
+}
+
+/**
  * Post or update this reviewer's comment on the pull request. Only their own
  * GitHub-login ticks are included. Their earlier comment is updated; nobody
  * else's is touched. Nothing is posted if they have no sign-offs and no
