@@ -20,6 +20,8 @@ import { fileURLToPath } from "node:url";
 import { addedLines, attributeCommit, NOTES_REF, readNote, writeNote } from "./lib/attribute.mjs";
 import { git, gitDir, repoRoot, tryGit } from "./lib/git.mjs";
 import { markdownSummary, setCommitStatus, statusFor, writeJobSummary } from "./lib/github.mjs";
+import { githubLogin } from "./lib/identity.mjs";
+import { fetchAllComments, findPullRequest, postSignoffComment, signoffsFromComments, VERIFIED_NOTE } from "./lib/prcomments.mjs";
 import { parseRanges } from "./lib/lines.mjs";
 import { attributeRange } from "./lib/range.mjs";
 import { loadAllReviews, sync as syncWithRemote } from "./lib/signoffs.mjs";
@@ -235,7 +237,7 @@ async function serve(base, head) {
     timer = setTimeout(async () => {
       const report = syncWithRemote(root, options.remote ?? "origin");
       if (report.error) return console.log(`Could not share sign-offs: ${report.error}`);
-      const status = await publishStatus(root, base, head, flags);
+      const status = flags.has("--github") ? await shareOnGitHub(root, base, head, flags) : await publishStatus(root, base, head, flags);
       console.log(`Shared sign-offs.${status ? ` GitHub status: ${status}` : ""}`);
     }, 1500);
   };
@@ -265,11 +267,81 @@ async function publishStatus(root, base, head, flags) {
   return result.ok ? `${status.state} (${status.description})` : `not updated (${result.error})`;
 }
 
+const firstLine = (error) => String(error?.stderr || error?.message || error).trim().split("\n")[0];
+
+/**
+ * From a reviewer's computer (sync --github, serve --sync --github): post this
+ * reviewer's sign-offs as a comment from their own GitHub account, then set
+ * the status the same way the GitHub Action does, from the comments alone.
+ * If the comments cannot be reached, the status is left as it is.
+ */
+async function shareOnGitHub(root, base, head, flags) {
+  if (process.env.REVIEW_LIGHT_STATUS === "off") return null; // Tests never contact GitHub.
+  const view = buildView(root, base, head);
+  const login = githubLogin(root);
+  if (!login) {
+    console.log("Sign-offs were not posted to the pull request: no GitHub login (is gh installed and signed in?).");
+    return null;
+  }
+  let result;
+  try {
+    const pr = options.pr ? { number: Number(options.pr) } : findPullRequest(root, head);
+    if (!pr) {
+      console.log(`No open pull request found for "${head}". Name it with --pr <number>.`);
+      return null;
+    }
+    result = postSignoffComment(root, { number: pr.number, login, view, reviews: loadAllReviews(root) });
+    if (result.action !== "none") {
+      console.log(`Your sign-offs on pull request #${pr.number}: ${result.count} of ${result.total} AI-written blocks (comment ${result.action}).`);
+    }
+  } catch (error) {
+    console.log(`Could not post sign-offs to the pull request: ${firstLine(error)}`);
+    return null;
+  }
+  const summary = summarize(view, signoffsFromComments(result.comments, view));
+  summary.notes.push(VERIFIED_NOTE);
+  const status = statusFor(summary, { strict: flags.has("--strict") });
+  const set = await setCommitStatus(root, view.head, status);
+  if (set.skipped) return null;
+  return set.ok ? `${status.state} (${status.description})` : `not updated (${set.error})`;
+}
+
+/**
+ * Inside the GitHub Action (check --github with PR_NUMBER set): the sign-offs
+ * posted as comments from reviewers' own GitHub accounts, and nothing else.
+ * REVIEW_LIGHT_COMMENTS_FILE, a JSON file of comments, is for tests only.
+ * Returns null outside the Action, where local and shared sign-offs are used.
+ */
+async function verifiedSignoffs(view) {
+  const number = process.env.PR_NUMBER;
+  const file = process.env.REVIEW_LIGHT_COMMENTS_FILE;
+  if (!number || !(file || (process.env.GITHUB_TOKEN && process.env.GITHUB_REPOSITORY))) return null;
+  try {
+    const comments = file
+      ? JSON.parse(fs.readFileSync(file, "utf8"))
+      : await fetchAllComments({
+          repository: process.env.GITHUB_REPOSITORY,
+          number,
+          token: process.env.GITHUB_TOKEN,
+          api: process.env.GITHUB_API_URL ?? undefined,
+        });
+    return { reviews: signoffsFromComments(comments, view), error: null };
+  } catch (error) {
+    // Lean toward "needs review": if the comments cannot be read, nothing counts.
+    return { reviews: { v: 1, blocks: {} }, error: firstLine(error) };
+  }
+}
+
 async function check(base, head, flags) {
   if (!base || !head) fail("Usage: review-light check <base> <head> [--strict] [--json] [--github]");
   const root = requireRepo();
   const view = buildView(root, base, head);
-  const summary = summarize(view, loadAllReviews(root));
+  const verified = flags.has("--github") ? await verifiedSignoffs(view) : null;
+  const summary = summarize(view, verified ? verified.reviews : loadAllReviews(root));
+  if (verified) {
+    summary.notes.push(VERIFIED_NOTE);
+    if (verified.error) summary.notes.push(`The pull request's comments could not be read, so no sign-offs were counted (${verified.error}).`);
+  }
   if (flags.has("--json")) console.log(JSON.stringify(summary, null, 2));
   else {
     const mark = { warn: "WARNING", caution: "CAUTION", ok: "OK", none: "INFO" }[summary.level];
@@ -293,14 +365,14 @@ async function sync(base, head, flags) {
   if (report.error) fail(report.error);
   console.log(report.pushed.length ? `Shared with ${report.remote}: ${report.pushed.join(", ")}` : "Nothing to share yet.");
   if (base && head && flags.has("--github")) {
-    const status = await publishStatus(root, base, head, flags);
+    const status = await shareOnGitHub(root, base, head, flags);
     if (status) console.log(`GitHub status: ${status}`);
   }
 }
 
 // ── entry ──────────────────────────────────────────────────────────────────
 
-const VALUE_OPTIONS = new Set(["--repo", "--port", "--remote"]);
+const VALUE_OPTIONS = new Set(["--repo", "--port", "--remote", "--pr"]);
 const [command, ...rest] = process.argv.slice(2);
 const flags = new Set();
 const options = {};
@@ -311,6 +383,7 @@ for (let i = 0; i < rest.length; i++) {
   else if (arg.startsWith("--")) flags.add(arg);
   else args.push(arg);
 }
+if (options.pr !== undefined && !/^[1-9]\d{0,9}$/.test(String(options.pr))) fail("--pr needs a pull request number, like --pr 12.");
 
 switch (command) {
   case "install":
