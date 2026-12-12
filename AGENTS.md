@@ -225,6 +225,14 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 
 ## 8. Commands
 
+On Windows, double-click `Open review-light.cmd` to open the existing demo
+in the browser. `scripts/open-demo.mjs` finds `demo/repo` or the sibling
+`review-light-demo` clone and prefers the recording branches
+`origin/demo-baseline` / `origin/demo-recording-2`. It uses a free local port,
+keeps a visible terminal open, and does not fetch, upload sign-offs, or update
+GitHub. Close the terminal to stop it. Missing setup is explained in the terminal.
+Launcher tests are in `test/launcher.test.mjs`.
+
 ```
 node src/cli.mjs install [project]       switch recording on in one project
 node src/cli.mjs uninstall [project]     switch it off
