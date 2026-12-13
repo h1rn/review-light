@@ -40,6 +40,7 @@ export async function manageDemoSession(projectDir, action = "open", open = open
   const pipe = sessionPipe(projectDir, kind);
   try {
     const existing = await requestSession(pipe, action === "stop" ? "stop" : "status");
+    if (action === "status") return { ...existing, running: true };
     if (action !== "stop") await open(existing.url);
     return { ...existing, reused: true };
   } catch (error) {
@@ -47,6 +48,8 @@ export async function manageDemoSession(projectDir, action = "open", open = open
     if (process.platform !== "win32" && error.code === "ECONNREFUSED" && fs.lstatSync(pipe, { throwIfNoEntry: false })?.isSocket()) fs.unlinkSync(pipe);
   }
   if (action === "stop") return { stopped: false };
+  // "status" only asks; it never starts anything or opens a browser.
+  if (action === "status") return { running: false };
 
   let resolveReady, rejectReady;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });

@@ -122,6 +122,9 @@ export async function launchPortal(_projectDir = project, open = async () => {})
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  manageDemoSession(project, process.argv.includes("--stop") ? "stop" : "open", undefined, launchPortal, "pr")
+  // --status exits 0 when the launcher is running and 3 when it is not (used by "Light Review.vbs").
+  const action = process.argv.includes("--stop") ? "stop" : process.argv.includes("--status") ? "status" : "open";
+  manageDemoSession(project, action, undefined, launchPortal, "pr")
+    .then(result => { if (action === "status") { console.log(result.running ? `Running at ${result.url}` : "Not running"); if (!result.running) process.exitCode = 3; } })
     .catch(error => { console.error(error.message); process.exitCode = 1; });
 }

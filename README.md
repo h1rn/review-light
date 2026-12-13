@@ -17,11 +17,11 @@ Then open the address it prints. The demo's bot edits are simulated, and the
 bot-written code contains one planted bug (a single-use discount code can be
 used twice) for reviewers to find.
 
-**On Windows**, double-click `Open review-light.vbs`, paste a GitHub pull
+**On Windows**, double-click `Light Review.vbs`, paste a GitHub pull
 request link (the hosted demo, pull request #2 of `h1rn/review-light-demo`,
 is prefilled) and click Open review. It needs git, Node and a signed-in
-GitHub CLI. Reviews made there stay on your computer. Double-click
-`Stop review-light.vbs` when finished.
+GitHub CLI. Reviews made there stay on your computer. To stop it,
+double-click `Light Review.vbs` again and choose No.
 
 ## The review page
 

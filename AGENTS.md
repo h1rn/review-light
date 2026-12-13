@@ -218,7 +218,7 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `src/lib/github.mjs` | Commit status and the Action's run summary |
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
-| `Open review-light.vbs`, `Stop review-light.vbs`, `Open review-light.cmd` | Windows double-click launcher, its Stop, and a visible fallback for errors |
+| `Light Review.vbs`, `Open review-light.cmd`, `assets/light-review.ico` | Windows double-click launcher (opens it, or if running asks to open or stop it), a visible fallback for errors, and the `[LR]` icon for a desktop shortcut |
 | `scripts/open-pr.mjs`, `scripts/launch.css` | The launcher page: paste a GitHub pull request link, open its review |
 | `scripts/open-demo.mjs`, `scripts/demo-session.mjs` | Open the demo review page directly; coordinate Open and Stop |
 | `test/*.test.mjs` | 48 tests: recorder, page, sharing, identity, launcher, pr-launcher |
@@ -226,12 +226,15 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 
 ## 8. Commands
 
-On Windows, double-click `Open review-light.vbs` to open the local PR launcher
-quietly in the browser. Paste a GitHub PR URL (demo PR #2 is prefilled). The
+On Windows, double-click `Light Review.vbs` (or a desktop shortcut to it with
+`assets/light-review.ico` as its icon) to open the local PR launcher quietly in
+the browser. If it is already running, a dialog offers to open it again (Yes)
+or stop it (No); `scripts/open-pr.mjs --status` answers that question without
+starting anything. Paste a GitHub PR URL (demo PR #2 is prefilled). The
 launcher uses `gh` to read PR metadata, caches a clone under `.review-light-cache`,
 fetches the PR commits, attribution notes and shared sign-offs, and opens the
 review page locally. New review actions stay local until explicitly synced.
-`Stop review-light.vbs` stops the launcher and its review pages. No service or
+Stopping closes the launcher and its review pages. No service or
 login task is installed. Tests are in `test/pr-launcher.test.mjs`.
 
 For a direct demo page, `scripts/open-demo.mjs` finds `demo/repo` or the sibling

@@ -79,7 +79,11 @@ test("desktop Open reuses its server, Stop closes it, and Open can start it agai
   const opened = [];
   const open = async url => { opened.push(url); };
   try {
+    assert.deepEqual(await manageDemoSession(f.project, "status", open), { running: false });
     const first = await manageDemoSession(f.project, "open", open);
+    const status = await manageDemoSession(f.project, "status", open);
+    assert.equal(status.running, true);
+    assert.equal(status.url, first.url);
     const again = await manageDemoSession(f.project, "open", open);
     assert.equal(first.reused, false);
     assert.equal(again.reused, true);

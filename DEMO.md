@@ -1,9 +1,9 @@
 # 90-second demo script
 
-**Quick local preview (Windows).** Double-click `Open review-light.vbs` in the
-project folder, keep the prefilled link to demo pull request #2, and click
-Open review. Double-click `Stop review-light.vbs` when finished; closing the
-browser leaves it running. This preview saves locally and does not update
+**Quick local preview (Windows).** Double-click `Light Review.vbs` in the
+project folder (or the Light Review desktop shortcut), keep the prefilled link
+to demo pull request #2, and click Open review. When finished, double-click it
+again and choose **No** to stop it; closing the browser leaves it running. This preview saves locally and does not update
 GitHub. If an error dialog appears, run `Open review-light.cmd` to see why.
 Needs git, Node and a signed-in GitHub CLI. For the filmed take, use the
 command under "Before you go on", which also updates the status on GitHub.

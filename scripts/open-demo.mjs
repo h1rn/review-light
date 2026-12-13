@@ -42,7 +42,7 @@ export async function launchDemo(projectDir = project, open = openBrowser) {
   const started = await startServer({ ...demo, port: 0 });
   console.log(`Review-light is ready: ${started.url}`);
   console.log("Reviews are saved on this computer. This launcher does not upload sign-offs.");
-  console.log("Use Stop review-light to shut down the desktop launcher.");
+  console.log("To stop the desktop launcher, double-click Light Review again and choose No.");
   try { await open(started.url); }
   catch { console.log(`Could not open your browser automatically. Open ${started.url} in your browser.`); }
   return started;
