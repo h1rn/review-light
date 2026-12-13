@@ -25,7 +25,9 @@ test("local form opens a review and blocks foreign origins", async () => {
   try {
     const home = await fetch(base);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /Start with a pull request/);
+    const html = await home.text();
+    assert.match(html, /Start with a pull request/);
+    assert.doesNotMatch(html, /<input[^>]* value=/, "the link box starts empty");
     for (const [asset, type] of [["/launch.css", "text/css"], ["/fonts/IBMPlexMono-Medium.woff2", "font/woff2"], ["/favicon.svg", "image/svg+xml"]]) {
       const res = await fetch(base + asset);
       assert.equal(res.status, 200, asset);

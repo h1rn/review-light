@@ -230,7 +230,7 @@ On Windows, double-click `Light Review.vbs` (or a desktop shortcut to it with
 `assets/light-review.ico` as its icon) to open the local PR launcher quietly in
 the browser. If it is already running, a dialog offers to open it again (Yes)
 or stop it (No); `scripts/open-pr.mjs --status` answers that question without
-starting anything. Paste a GitHub PR URL (demo PR #2 is prefilled). The
+starting anything. Paste a GitHub PR URL (the demo is PR #2 of `h1rn/review-light-demo`). The
 launcher uses `gh` to read PR metadata, caches a clone under `.review-light-cache`,
 fetches the PR commits, attribution notes and shared sign-offs, and opens the
 review page locally. New review actions stay local until explicitly synced.

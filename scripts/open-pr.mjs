@@ -10,7 +10,6 @@ import { manageDemoSession } from "./demo-session.mjs";
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cache = path.join(project, ".review-light-cache");
-const example = "https://github.com/h1rn/review-light-demo/pull/2";
 
 export function parsePrUrl(value) {
   let url;
@@ -58,7 +57,7 @@ const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-
 <p class="eyebrow"><span>[</span> Open a review</p>
 <h1>Start with a pull request.</h1>
 <p class="intro">Paste its GitHub link. Light Review opens the change on this computer, with the lines AI wrote and any review records already shared.</p>
-<form method="post" action="/open"><label for="pr">Pull request URL</label><div class="row"><input id="pr" name="pr" type="url" required autofocus value="${example}" placeholder="https://github.com/owner/repo/pull/123"><button>Open review <span aria-hidden="true">→</span></button></div>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}</form>
+<form method="post" action="/open"><label for="pr">Pull request URL</label><div class="row"><input id="pr" name="pr" type="url" required autofocus placeholder="https://github.com/owner/repo/pull/123"><button>Open review <span aria-hidden="true">→</span></button></div>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}</form>
 <ul class="badges" aria-label="How it handles your code"><li>No cloud server</li><li>Never reads AI chats</li><li>Stores fingerprints, not code</li></ul>
 </section>
 <figure class="preview" aria-hidden="true">

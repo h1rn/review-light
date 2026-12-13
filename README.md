@@ -19,7 +19,7 @@ used twice) for reviewers to find.
 
 **On Windows**, double-click `Light Review.vbs`, paste a GitHub pull
 request link (the hosted demo, pull request #2 of `h1rn/review-light-demo`,
-is prefilled) and click Open review. It needs git, Node and a signed-in
+is a good first try) and click Open review. It needs git, Node and a signed-in
 GitHub CLI. Reviews made there stay on your computer. To stop it,
 double-click `Light Review.vbs` again and choose No.
 
