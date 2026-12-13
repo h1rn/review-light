@@ -51,10 +51,15 @@ body {
 h1, p { margin: 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
+/* One screen, no scrolling: logo at the top, content centred, footer at the bottom.
+   If a window is too small for everything, the page grows and scrolls instead of cutting content off. */
 main {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
-  padding: clamp(28px, 4vw, 44px) clamp(22px, 6vw, 96px) 56px;
+  min-height: 100dvh;
+  padding: clamp(24px, 4vh, 44px) clamp(22px, 6vw, 96px) clamp(20px, 3.5vh, 36px);
   overflow: hidden;
   isolation: isolate;
   background-image: linear-gradient(90deg, rgb(241 241 244 / 2.5%) 1px, transparent 1px),
@@ -72,7 +77,7 @@ main::before {
   content: "";
   pointer-events: none;
 }
-main > * { position: relative; max-width: 1240px; }
+main > * { position: relative; width: 100%; max-width: 1240px; margin-inline: auto; }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 
@@ -98,8 +103,10 @@ main > * { position: relative; max-width: 1240px; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
   gap: clamp(32px, 6vw, 88px);
+  flex: 1;
+  align-content: center;
   align-items: center;
-  margin-top: clamp(40px, 10vh, 110px);
+  padding-block: clamp(20px, 4vh, 48px);
 }
 
 .eyebrow {
@@ -112,7 +119,7 @@ main > * { position: relative; max-width: 1240px; }
 }
 
 h1 {
-  font-size: clamp(36px, 4.6vw, 56px);
+  font-size: clamp(32px, min(4.6vw, 7vh), 56px);
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: -0.05em;
@@ -259,7 +266,6 @@ button:hover span { transform: translateX(3px); }
 .pv-status b { color: var(--text); font-weight: 500; }
 
 .foot {
-  margin-top: clamp(48px, 9vh, 88px);
   padding-top: 18px;
   color: var(--secondary);
   border-top: 1px solid var(--border);
