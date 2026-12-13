@@ -50,7 +50,6 @@ export function preparePr(input, folder = cache) {
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 // The preview card is illustrative markup only (aria-hidden). It must never show the demo's real code.
-const icon = d => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open a review · Light Review</title><link rel="stylesheet" href="/launch.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <main>
 <header class="top"><p class="brand"><span class="wordmark" aria-hidden="true"><span>[</span>LR<span>]</span></span><span>Light Review</span></p><p class="local"><i></i>Running on this computer</p></header>
@@ -77,11 +76,6 @@ const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-
 <figcaption class="pv-status"><i></i><b>review-light</b><span>2 AI-written lines have not been reviewed.</span></figcaption>
 </figure>
 </div>
-<ol class="steps" aria-label="What happens next">
-<li>${icon("M12 3v12m0 0-5-5m5 5 5-5M4 21h16")}<b>01</b><strong>Fetch</strong><span>The pull request and its commits, through your GitHub CLI</span></li>
-<li>${icon("m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18")}<b>02</b><strong>Label</strong><span>Each added line: written by AI, or not</span></li>
-<li>${icon("M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0m5 0 3 3 5-6")}<b>03</b><strong>Review</strong><span>Block by block, with your GitHub name on each sign-off</span></li>
-</ol>
 <p class="foot">Your GitHub CLI must be signed in for private repositories. Reviews made here stay on this computer until you share them.</p>
 </main></html>`;
 const assets = {

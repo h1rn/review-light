@@ -258,43 +258,8 @@ button:hover span { transform: translateX(3px); }
 .pv-status i { background: var(--pending); box-shadow: 0 0 0 4px rgb(250 204 21 / 14%); }
 .pv-status b { color: var(--text); font-weight: 500; }
 
-/* What happens next */
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 2vw, 24px);
-  margin: clamp(48px, 9vh, 88px) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.steps li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-content: start;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 16px 18px;
-  background: rgb(13 13 17 / 85%);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.steps svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.steps b { justify-self: end; color: var(--secondary); font-size: 11px; font-weight: 500; letter-spacing: 0.12em; }
-.steps strong { grid-column: 1 / -1; margin-top: 6px; font-size: 15px; font-weight: 500; }
-.steps span { grid-column: 1 / -1; color: var(--secondary); font-size: 12.5px; }
-
 .foot {
-  margin-top: 28px;
+  margin-top: clamp(48px, 9vh, 88px);
   padding-top: 18px;
   color: var(--secondary);
   border-top: 1px solid var(--border);
@@ -310,5 +275,4 @@ button:hover span { transform: translateX(3px); }
   .local { display: none; }
   .row { flex-direction: column; }
   button { justify-content: center; min-height: 50px; }
-  .steps { grid-template-columns: 1fr; }
 }
