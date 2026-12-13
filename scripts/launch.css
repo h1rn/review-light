@@ -179,6 +179,31 @@ button:hover { background: #cbc9fc; }
 button span { font-size: 18px; transition: transform 0.15s; }
 button:hover span { transform: translateX(3px); }
 
+.share {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  max-width: 62ch;
+  margin: 16px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+.share input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.share span { display: grid; gap: 2px; }
+.share strong { font-weight: 500; }
+.share small { color: var(--secondary); font-size: 12px; line-height: 1.5; }
+
 .error {
   margin-top: 14px;
   padding: 12px 14px;

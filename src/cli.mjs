@@ -22,6 +22,7 @@ import { git, gitDir, repoRoot, tryGit } from "./lib/git.mjs";
 import { markdownSummary, setCommitStatus, statusFor, writeJobSummary } from "./lib/github.mjs";
 import { parseRanges } from "./lib/lines.mjs";
 import { attributeRange } from "./lib/range.mjs";
+import { makeSharer, publishStatus } from "./lib/share.mjs";
 import { loadAllReviews, sync as syncWithRemote } from "./lib/signoffs.mjs";
 import { loadEdits, RETENTION_DAYS, storeFile } from "./lib/store.mjs";
 import { summarize } from "./lib/summary.mjs";
@@ -228,17 +229,8 @@ async function serve(base, head) {
   const port = options.port ? Number(options.port) : 4319;
 
   // With --sync, each sign-off is shared a moment after it is made, and the
-  // status on GitHub follows. Several quick clicks are sent as one update.
-  let timer = null;
-  const shareSoon = () => {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      const report = syncWithRemote(root, options.remote ?? "origin");
-      if (report.error) return console.log(`Could not share sign-offs: ${report.error}`);
-      const status = await publishStatus(root, base, head, flags);
-      console.log(`Shared sign-offs.${status ? ` GitHub status: ${status}` : ""}`);
-    }, 1500);
-  };
+  // status on GitHub follows (src/lib/share.mjs).
+  const shareSoon = makeSharer({ root, base, head, remote: options.remote ?? "origin", strict: flags.has("--strict") });
 
   try {
     const { url, identity } = await startServer({ root, base, head, port, onChange: flags.has("--sync") ? shareSoon : undefined });
@@ -253,16 +245,6 @@ async function serve(base, head) {
   } catch (error) {
     fail(error.code === "EADDRINUSE" ? `Port ${port} is already in use. Try --port with another number.` : error.message);
   }
-}
-
-/** Work out the summary for a change and set the matching status on GitHub. */
-async function publishStatus(root, base, head, flags) {
-  const view = buildView(root, base, head);
-  const summary = summarize(view, loadAllReviews(root));
-  const status = statusFor(summary, { strict: flags.has("--strict") });
-  const result = await setCommitStatus(root, view.head, status);
-  if (result.skipped) return null;
-  return result.ok ? `${status.state} (${status.description})` : `not updated (${result.error})`;
 }
 
 async function check(base, head, flags) {
@@ -293,7 +275,7 @@ async function sync(base, head, flags) {
   if (report.error) fail(report.error);
   console.log(report.pushed.length ? `Shared with ${report.remote}: ${report.pushed.join(", ")}` : "Nothing to share yet.");
   if (base && head && flags.has("--github")) {
-    const status = await publishStatus(root, base, head, flags);
+    const status = await publishStatus(root, base, head, { strict: flags.has("--strict") });
     if (status) console.log(`GitHub status: ${status}`);
   }
 }

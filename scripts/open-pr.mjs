@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { git, tryGit } from "../src/lib/git.mjs";
 import { buildView } from "../src/lib/view.mjs";
+import { makeSharer } from "../src/lib/share.mjs";
 import { startServer } from "../src/server.mjs";
 import { manageDemoSession } from "./demo-session.mjs";
 
@@ -57,7 +58,8 @@ const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-
 <p class="eyebrow"><span>[</span> Open a review</p>
 <h1>Start with a pull request.</h1>
 <p class="intro">Paste its GitHub link. Light Review opens the change on this computer, with the lines AI wrote and any review records already shared.</p>
-<form method="post" action="/open"><label for="pr">Pull request URL</label><div class="row"><input id="pr" name="pr" type="url" required autofocus placeholder="https://github.com/owner/repo/pull/123"><button>Open review <span aria-hidden="true">→</span></button></div>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}</form>
+<form method="post" action="/open"><label for="pr">Pull request URL</label><div class="row"><input id="pr" name="pr" type="url" required autofocus placeholder="https://github.com/owner/repo/pull/123"><button>Open review <span aria-hidden="true">→</span></button></div>
+<label class="share"><input type="checkbox" name="share" value="1"><span><strong>Share my review to GitHub</strong><small>Each sign-off is pushed to the repository a moment after you make it, and the pull request's check updates.</small></span></label>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}</form>
 <ul class="badges" aria-label="How it handles your code"><li>No cloud server</li><li>Never reads AI chats</li><li>Stores fingerprints, not code</li></ul>
 </section>
 <figure class="preview" aria-hidden="true">
@@ -75,7 +77,7 @@ const page = (error = "") => `<!doctype html><html lang="en"><meta charset="utf-
 <figcaption class="pv-status"><i></i><b>review-light</b><span>2 AI-written lines have not been reviewed.</span></figcaption>
 </figure>
 </div>
-<p class="foot">Your GitHub CLI must be signed in for private repositories. Reviews made here stay on this computer until you share them.</p>
+<p class="foot">Your GitHub CLI must be signed in for private repositories. Unless you tick Share, reviews made here stay on this computer.</p>
 </main></html>`;
 const assets = {
   "/launch.css": [path.join(project, "scripts", "launch.css"), "text/css; charset=utf-8"],
@@ -83,7 +85,7 @@ const assets = {
   ...Object.fromEntries(["Regular", "Medium", "SemiBold"].map(w => [`/fonts/IBMPlexMono-${w}.woff2`, [path.join(project, "src", "web", "fonts", `IBMPlexMono-${w}.woff2`), "font/woff2"]])),
 };
 
-export function createPortal({ prepare = preparePr, start = startServer } = {}) {
+export function createPortal({ prepare = preparePr, start = startServer, sharer = makeSharer } = {}) {
   const reviews = new Map();
   const server = http.createServer(async (req, res) => {
     const send = (status, type, body, headers = {}) => { res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self' http://127.0.0.1:*; frame-ancestors 'none'", ...headers }); res.end(body); };
@@ -96,13 +98,17 @@ export function createPortal({ prepare = preparePr, start = startServer } = {}) 
     let body = "";
     for await (const chunk of req) { body += chunk; if (body.length > 4096) return send(413, "text/plain", "Too large"); }
     try {
-      const input = new URLSearchParams(body).get("pr") ?? "";
-      const pr = parsePrUrl(input);
-      let review = reviews.get(pr.url);
+      const form = new URLSearchParams(body);
+      const pr = parsePrUrl(form.get("pr") ?? "");
+      // "Share my review to GitHub": each sign-off is pushed and the PR status follows,
+      // exactly like `serve --sync --github`. Without it, reviews stay on this computer.
+      const share = form.get("share") === "1";
+      const key = `${pr.url}${share ? " shared" : ""}`;
+      let review = reviews.get(key);
       if (!review) {
         const range = await prepare(pr.url);
-        review = await start({ ...range, port: 0 });
-        reviews.set(pr.url, review);
+        review = await start({ ...range, port: 0, onChange: share ? sharer(range) : undefined });
+        reviews.set(key, review);
       }
       return send(303, "text/plain", "Opening review", { Location: review.url });
     } catch (error) { return send(400, "text/html; charset=utf-8", page(error.message)); }

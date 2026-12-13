@@ -216,12 +216,13 @@ strict Content Security Policy (`'self'` only). Routes: `/`, `/app.js`, `/favico
 | `src/lib/signoffs.mjs` | Merging and sharing sign-offs and notes through git refs |
 | `src/lib/summary.mjs` | Headline numbers and warning text |
 | `src/lib/github.mjs` | Commit status and the Action's run summary |
+| `src/lib/share.mjs` | Sharing sign-offs a moment after each click, then setting the status (`serve --sync`, the launcher's Share box) |
 | `action.yml` | The GitHub Action |
 | `scripts/make-demo.mjs` | Builds a demo project from scratch (see section 4) |
 | `Light Review.vbs`, `Open review-light.cmd`, `assets/light-review.ico` | Windows double-click launcher (opens it, or if running asks to open or stop it), a visible fallback for errors, and the `[LR]` icon for a desktop shortcut |
 | `scripts/open-pr.mjs`, `scripts/launch.css` | The launcher page: paste a GitHub pull request link, open its review |
 | `scripts/open-demo.mjs`, `scripts/demo-session.mjs` | Open the demo review page directly; coordinate Open and Stop |
-| `test/*.test.mjs` | 48 tests: recorder, page, sharing, identity, launcher, pr-launcher |
+| `test/*.test.mjs` | 49 tests: recorder, page, sharing, identity, launcher, pr-launcher |
 | `DEMO.md`, `README.md`, `docs/TASKS.md`, `docs/QA.md` | Pitch, user docs, team tasks, answers to technical questions |
 
 ## 8. Commands
@@ -233,7 +234,9 @@ or stop it (No); `scripts/open-pr.mjs --status` answers that question without
 starting anything. Paste a GitHub PR URL (the demo is PR #2 of `h1rn/review-light-demo`). The
 launcher uses `gh` to read PR metadata, caches a clone under `.review-light-cache`,
 fetches the PR commits, attribution notes and shared sign-offs, and opens the
-review page locally. New review actions stay local until explicitly synced.
+review page locally. New review actions stay local, unless "Share my review to
+GitHub" is ticked: then each sign-off is shared and the PR status follows,
+exactly like `serve --sync --github` (both use `src/lib/share.mjs`).
 Stopping closes the launcher and its review pages. No service or
 login task is installed. Tests are in `test/pr-launcher.test.mjs`.
 
@@ -281,7 +284,7 @@ node src/cli.mjs sync [base head]        share notes and sign-offs (--github set
 - Pushing changes to files in `.github/workflows/` needs the `workflow`
   permission on your GitHub login (`gh auth refresh -h github.com -s workflow`).
 
-**Handle the demo with care.** `sync` and `serve --sync` upload sign-offs to
+**Handle the demo with care.** `sync`, `serve --sync` and the launcher's Share box upload sign-offs to
 GitHub and change pull request #2's status, which the pitch relies on. When
 trying things, use `serve` without `--sync`. Until task P1 adds a reset
 command, reset by hand: delete `.git/review-light/reviews.json` and the
